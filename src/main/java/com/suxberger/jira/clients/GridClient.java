@@ -1,6 +1,6 @@
 package com.suxberger.jira.clients;
 
-import io.quarkus.logging.Log;
+import com.suxberger.jira.exception.JiraException;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
@@ -51,15 +51,13 @@ public class GridClient {
             if (response.statusCode() >= 200 && response.statusCode() < 300) {
                 return response.body();
             }
-
+            throw new JiraException("Erro ao obter dados do Grid. Status: " + response.statusCode());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new RuntimeException("Requisicao interrompida", e);
+            throw new JiraException("Requisição ao Grid interrompida", e);
         } catch (IOException e) {
-            throw new RuntimeException("Falha de comunicacao com o Grid API", e);
+            throw new JiraException("Falha de comunicação com o Grid API", e);
         }
-
-        return "Erro ao obter os dados do Grid";
     }
 
 }

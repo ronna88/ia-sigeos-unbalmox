@@ -2,6 +2,7 @@ package com.suxberger.jira.clients;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.suxberger.jira.exception.VtigerException;
 import com.suxberger.jira.projection.GridDataProjection;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -43,14 +44,8 @@ public class VtigerClient {
         return vtigerUrl + "/webservice.php";
     }
 
-    /**
-     * Resultado do login contendo sessionName e userId.
-     */
     private record LoginResult(String sessionName, String userId) {}
 
-    /**
-     * Realiza o fluxo de autenticação (challenge + login) e retorna sessionName e userId.
-     */
     private LoginResult login() {
         String token = getChallenge();
         String generatedKey = md5(token + accessKey);
@@ -65,25 +60,22 @@ public class VtigerClient {
 
         try {
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-            Log.info("Vtiger login response: " + response.body());
+
             JsonNode json = objectMapper.readTree(response.body());
             if (json.get("success").asBoolean()) {
                 String sessionName = json.get("result").get("sessionName").asText();
                 String userId = json.get("result").get("userId").asText();
                 return new LoginResult(sessionName, userId);
             }
-            throw new RuntimeException("Falha no login do Vtiger: " + response.body());
+            throw new VtigerException("Falha no login do Vtiger: " + response.body());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new RuntimeException("Requisição interrompida", e);
+            throw new VtigerException("Requisição ao Vtiger interrompida", e);
         } catch (IOException e) {
-            throw new RuntimeException("Falha de comunicação com o Vtiger", e);
+            throw new VtigerException("Falha de comunicação com o Vtiger", e);
         }
     }
 
-    /**
-     * Obtém o token de challenge para autenticação.
-     */
     private String getChallenge() {
         String url = getWebserviceUrl() + "?operation=getchallenge&username=" + encode(username);
 
@@ -98,18 +90,15 @@ public class VtigerClient {
             if (json.get("success").asBoolean()) {
                 return json.get("result").get("token").asText();
             }
-            throw new RuntimeException("Falha ao obter challenge do Vtiger: " + response.body());
+            throw new VtigerException("Falha ao obter challenge do Vtiger: " + response.body());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new RuntimeException("Requisição interrompida", e);
+            throw new VtigerException("Requisição ao Vtiger interrompida", e);
         } catch (IOException e) {
-            throw new RuntimeException("Falha de comunicação com o Vtiger", e);
+            throw new VtigerException("Falha de comunicação com o Vtiger", e);
         }
     }
 
-    /**
-     * Cria uma cotação (Quote) no Vtiger com os itens do grid da requisição aprovada.
-     */
     public String criarCotacao(String subject, String raChave, GridDataProjection gridData) {
         LoginResult loginResult = login();
 
@@ -129,10 +118,7 @@ public class VtigerClient {
             String prodId = row.columns().id_vtiger() != null
                     ? row.columns().id_vtiger()
                     : row.columns().desc().productid();
-            Log.info("Grid row - desc: " + row.columns().desc().label()
-                    + " | qtde: " + row.columns().qtde()
-                    + " | id_vtiger: " + row.columns().id_vtiger()
-                    + " | desc.productid: " + row.columns().desc().productid());
+
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("productid", "14x" + prodId);
             item.put("quantity", row.columns().qtde());
@@ -142,7 +128,6 @@ public class VtigerClient {
             lineItems.add(item);
         }
 
-        // Vtiger 7.1 espera productid no nível top como primeiro item + LineItems para múltiplos
         if (!lineItems.isEmpty()) {
             quoteData.put("productid", lineItems.get(0).get("productid"));
             quoteData.put("quantity", lineItems.get(0).get("quantity"));
@@ -153,7 +138,6 @@ public class VtigerClient {
 
         try {
             String elementJson = objectMapper.writeValueAsString(quoteData);
-            Log.info("Vtiger Quote payload: " + elementJson);
 
             String body = "operation=create&sessionName=" + encode(loginResult.sessionName())
                     + "&elementType=Quotes&element=" + encode(elementJson);
@@ -165,124 +149,17 @@ public class VtigerClient {
                     .build();
 
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-            Log.info("Vtiger create quote response: " + response.body());
 
             JsonNode json = objectMapper.readTree(response.body());
             if (json.get("success").asBoolean()) {
-                return response.body();
+                return "Cotação criada com sucesso.";
             }
-            throw new RuntimeException("Falha ao criar cotação no Vtiger: " + response.body());
+            throw new VtigerException("Falha ao criar cotação no Vtiger: " + response.body());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new RuntimeException("Requisição interrompida", e);
+            throw new VtigerException("Requisição ao Vtiger interrompida", e);
         } catch (IOException e) {
-            throw new RuntimeException("Falha de comunicação com o Vtiger", e);
-        }
-    }
-
-    /**
-     * Busca um registro no Vtiger pelo WebService ID (ex: "14x43258").
-     */
-    public String retrieve(String webserviceId) {
-        LoginResult loginResult = login();
-
-        String url = getWebserviceUrl()
-                + "?operation=retrieve&sessionName=" + encode(loginResult.sessionName())
-                + "&id=" + encode(webserviceId);
-
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(url))
-                .GET()
-                .build();
-
-        try {
-            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-            Log.info("Vtiger retrieve response: " + response.body());
-            return response.body();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new RuntimeException("Requisição interrompida", e);
-        } catch (IOException e) {
-            throw new RuntimeException("Falha de comunicação com o Vtiger", e);
-        }
-    }
-
-    /**
-     * Lista os módulos disponíveis e seus prefixos de WebService ID.
-     */
-    public String listTypes() {
-        LoginResult loginResult = login();
-
-        String url = getWebserviceUrl()
-                + "?operation=listtypes&sessionName=" + encode(loginResult.sessionName());
-
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(url))
-                .GET()
-                .build();
-
-        try {
-            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-            Log.info("Vtiger listtypes response: " + response.body());
-            return response.body();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new RuntimeException("Requisição interrompida", e);
-        } catch (IOException e) {
-            throw new RuntimeException("Falha de comunicação com o Vtiger", e);
-        }
-    }
-
-    /**
-     * Executa uma query no Vtiger (somente leitura).
-     */
-    public String query(String query) {
-        LoginResult loginResult = login();
-
-        String url = getWebserviceUrl()
-                + "?operation=query&sessionName=" + encode(loginResult.sessionName())
-                + "&query=" + encode(query);
-
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(url))
-                .GET()
-                .build();
-
-        try {
-            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-            return response.body();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new RuntimeException("Requisição interrompida", e);
-        } catch (IOException e) {
-            throw new RuntimeException("Falha de comunicação com o Vtiger", e);
-        }
-    }
-
-    /**
-     * Descreve os campos de um módulo no Vtiger.
-     */
-    public String describe(String elementType) {
-        LoginResult loginResult = login();
-
-        String url = getWebserviceUrl()
-                + "?operation=describe&sessionName=" + encode(loginResult.sessionName())
-                + "&elementType=" + encode(elementType);
-
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(url))
-                .GET()
-                .build();
-
-        try {
-            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-            Log.info("Vtiger describe response: " + response.body());
-            return response.body();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new RuntimeException("Requisição interrompida", e);
-        } catch (IOException e) {
-            throw new RuntimeException("Falha de comunicação com o Vtiger", e);
+            throw new VtigerException("Falha de comunicação com o Vtiger", e);
         }
     }
 
@@ -296,7 +173,7 @@ public class VtigerClient {
             }
             return sb.toString();
         } catch (NoSuchAlgorithmException e) {
-            throw new RuntimeException("MD5 não disponível", e);
+            throw new VtigerException("MD5 não disponível", e);
         }
     }
 

@@ -1,10 +1,11 @@
 package com.suxberger.jira.clients;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.quarkus.logging.Log;
+import com.suxberger.jira.exception.WhatsappException;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
+import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -37,8 +38,6 @@ public class WhatsappClient {
             payload.put("body", refusalMessage);
             String body = objectMapper.writeValueAsString(payload);
 
-            Log.info("WhatsApp payload: " + body);
-
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(whatsappUrl))
                     .header("Content-Type", "application/json")
@@ -47,10 +46,14 @@ public class WhatsappClient {
                     .build();
 
             HttpResponse<String> response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
-            Log.info("WhatsApp response: " + response.statusCode() + " - " + response.body());
-        } catch (Exception e) {
-            throw new RuntimeException("Erro ao enviar mensagem via WhatsApp", e);
+            if (response.statusCode() != 200) {
+                throw new WhatsappException("Erro ao enviar mensagem via WhatsApp. Status: " + response.statusCode());
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new WhatsappException("Requisição ao WhatsApp interrompida", e);
+        } catch (IOException e) {
+            throw new WhatsappException("Falha de comunicação com o WhatsApp", e);
         }
-
     }
 }
