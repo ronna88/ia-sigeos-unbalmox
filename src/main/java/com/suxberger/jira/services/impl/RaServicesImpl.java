@@ -73,13 +73,13 @@ public class RaServicesImpl implements RaServices {
     private Object processarAprovacao(RequisicaoProjection dadosRequisicao, GridDataProjection gridData) {
         Log.info("Solicitação aprovada pela IA. Enviando aprovação para o Jira e criando cotação no Vtiger.");
         // String approvalId = obterAprovacaoPendente(dadosRequisicao.chave());
-        Log.info("Approval ID obtido do Jira: " + approvalId);
-        if (approvalId == null) {
-            Log.info("Aprovação já realizada ou não disponível no Jira para: " + dadosRequisicao.chave());
-            return "Aprovação não disponível no Jira para: " + dadosRequisicao.chave();
-        }
-        String approveResponse = jiraClient.approveRequest(dadosRequisicao.chave(), approvalId);
-        Log.info(approveResponse);
+        // Log.info("Approval ID obtido do Jira: " + approvalId);
+        // if (approvalId == null) {
+        //     Log.info("Aprovação já realizada ou não disponível no Jira para: " + dadosRequisicao.chave());
+        //     return "Aprovação não disponível no Jira para: " + dadosRequisicao.chave();
+        // }
+        // String approveResponse = jiraClient.approveRequest(dadosRequisicao.chave(), approvalId);
+        // Log.info(approveResponse);
         String vtigerResponse = criarCotacaoVtiger(dadosRequisicao.summary(), dadosRequisicao.chave(), gridData);
         Log.info(vtigerResponse);
         return "Solicitação aprovada e cotação criada no Vtiger: " + vtigerResponse;
