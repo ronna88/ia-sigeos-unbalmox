@@ -16,6 +16,7 @@ public record GridDataProjection(
         public record ColumnsProjection(
                 DescProjection desc,
                 String qtde,
+                String qtde_retirada,
                 String unit,
                 String id_vtiger
         ) {

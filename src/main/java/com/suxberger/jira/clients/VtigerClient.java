@@ -111,6 +111,7 @@ public class VtigerClient {
         quoteData.put("bill_street", "-");
         quoteData.put("ship_street", "-");
         quoteData.put("hdnTaxType", "individual");
+        quoteData.put("currency_id", "21x1");
 
         List<Map<String, Object>> lineItems = new ArrayList<>();
         int sequencia = 1;
@@ -121,7 +122,14 @@ public class VtigerClient {
 
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("productid", "14x" + prodId);
-            item.put("quantity", row.columns().qtde());
+
+            if (row.columns().qtde() == null || row.columns().qtde().equals("")) {
+                Log.warn("Quantidade ausente para o produto " + prodId + ". Definindo quantidade como qtde_retirada");
+                item.put("quantity", row.columns().qtde_retirada() != null ? row.columns().qtde_retirada() : 0);
+            } else {
+                item.put("quantity", row.columns().qtde());
+            }
+
             item.put("listprice", 0);
             item.put("comment", row.columns().desc().label());
             item.put("sequence_no", sequencia++);
@@ -149,18 +157,20 @@ public class VtigerClient {
                     .POST(HttpRequest.BodyPublishers.ofString(body))
                     .build();
 
-            // HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
 
-            // JsonNode json = objectMapper.readTree(response.body());
-            // if (json.get("success").asBoolean()) {
-            //    return "Cotação criada com sucesso.";
-            // }
-            // throw new VtigerException("Falha ao criar cotação no Vtiger: " + response.body());
-            throw new VtigerException("Falha ao criar cotação no Vtiger: ");
-        }// catch (InterruptedException e) {
-           // Thread.currentThread().interrupt();
-          //  throw new VtigerException("Requisição ao Vtiger interrompida ", e);
-        //}
+            JsonNode json = objectMapper.readTree(response.body());
+            if (json.get("success").asBoolean()) {
+               return "Cotação criada com sucesso.";
+            }
+            throw new VtigerException("Falha ao criar cotação no Vtiger: " + response.body());
+           //  throw new VtigerException("Falha ao criar cotação no Vtiger: ");
+
+        }catch (InterruptedException e) {
+           Thread.currentThread().interrupt();
+           throw new VtigerException("Requisição ao Vtiger interrompida ", e);
+        }
+
         catch (IOException e) {
             throw new VtigerException("Falha de comunicação com o Vtiger", e);
         }
