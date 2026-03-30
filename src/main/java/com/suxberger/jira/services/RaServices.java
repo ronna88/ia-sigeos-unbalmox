@@ -4,6 +4,6 @@ import com.suxberger.jira.projection.RADataProjection;
 
 public interface RaServices {
 
-    Object getRADataProjection(String chave);
+    Object entradaProcessamento (String chave);
 
 }

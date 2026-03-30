@@ -39,9 +39,18 @@ public class RaServicesImpl implements RaServices {
     }
 
     @Override
-    public Object getRADataProjection(String chave) {
-        RequisicaoProjection dadosRequisicao = buscarDadosRequisicao(chave);
+    public Object entradaProcessamento(String raChave) {
+        /**
+         * Busca os dados da RA
+         */
+        RequisicaoProjection dadosRequisicao = buscarDadosRequisicao(raChave);
+        /**
+         * Busca os dados do Grid na RA
+         */
         GridDataProjection gridData = getGridData(dadosRequisicao.chave());
+        /**
+         * Solicita Aprovação para IA
+         */
         String iaResponse = solicitarAprovacaoIA(dadosRequisicao.descricao(), gridData);
         return processarResultadoIA(iaResponse, dadosRequisicao, gridData);
     }
@@ -62,13 +71,16 @@ public class RaServicesImpl implements RaServices {
 
     private Object processarAprovacao(RequisicaoProjection dadosRequisicao, GridDataProjection gridData) {
         Log.info("Solicitação aprovada pela IA. Enviando aprovação para o Jira e criando cotação no Vtiger.");
-        String approvalId = obterAprovacaoPendente(dadosRequisicao.osChave());
+        String approvalId = obterAprovacaoPendente(dadosRequisicao.chave());
+        Log.info("Approval ID obtido do Jira: " + approvalId);
         if (approvalId == null) {
             Log.info("Aprovação já realizada ou não disponível no Jira para: " + dadosRequisicao.chave());
             return "Aprovação não disponível no Jira para: " + dadosRequisicao.chave();
         }
-        jiraClient.approveRequest(dadosRequisicao.chave(), approvalId);
+        String approveResponse = jiraClient.approveRequest(dadosRequisicao.chave(), approvalId);
+        Log.info(approveResponse);
         String vtigerResponse = criarCotacaoVtiger(dadosRequisicao.summary(), dadosRequisicao.chave(), gridData);
+        Log.info(vtigerResponse);
         return "Solicitação aprovada e cotação criada no Vtiger: " + vtigerResponse;
     }
 
@@ -82,6 +94,7 @@ public class RaServicesImpl implements RaServices {
                     && approvalStatus.values().get(0).canAnswerApproval()) {
                 return approvalStatus.values().get(0).id();
             }
+            Log.info("Não há aprovações pendentes para a RA: " + raChave);
             return null;
         } catch (JsonProcessingException e) {
             throw new JiraException("Falha ao mapear resposta de status de aprovação do Jira", e);
@@ -99,7 +112,7 @@ public class RaServicesImpl implements RaServices {
 
     private String criarCotacaoVtiger(String raSummary, String raChave, GridDataProjection gridData) {
         String vtigerResponse = vtigerClient.criarCotacao(raSummary, raChave, gridData);
-        Log.debug("Vtiger cotação criada: " + vtigerResponse);
+        Log.info("Vtiger cotação criada: " + vtigerResponse);
         return vtigerResponse;
     }
 
@@ -122,21 +135,21 @@ public class RaServicesImpl implements RaServices {
         Log.debug("Grid raw response: " + responseGrid);
         try {
             GridDataProjection gridData = objectMapper.readValue(responseGrid, GridDataProjection.class);
-            Log.debug("Grid parsed - rows: " + gridData.rows().size());
+            Log.info("Grid parsed - rows: " + gridData.rows().size());
             return gridData;
         } catch (JsonProcessingException e) {
             throw new JiraException("Falha ao mapear resposta do Grid", e);
         }
     }
 
-    private RequisicaoProjection buscarDadosRequisicao(String chave) {
-        String body = jiraClient.getOs(chave);
+    private RequisicaoProjection buscarDadosRequisicao(String raChave) {
+        String body = jiraClient.getOs(raChave);
         try {
             RADataProjection ra = objectMapper.readValue(body, RADataProjection.class);
             String descricao = ra.fields().description().extractPlainText();
             String osChave = ra.fields().description().extractOsChave();
             String sipac = ra.fields().description().extractSipac();
-            Log.debug("Requisição: chave=" + ra.key() + " osChave=" + osChave + " sipac=" + sipac);
+            Log.info("Requisição: chave=" + ra.key() + " osChave=" + osChave + " sipac=" + sipac);
             return new RequisicaoProjection(ra.key(), osChave, sipac, ra.fields().summary(), descricao);
         } catch (JsonProcessingException e) {
             throw new JiraException("Falha ao mapear resposta do Jira", e);
