@@ -47,12 +47,13 @@ public class RaServicesImpl implements RaServices {
         /**
          * Busca os dados do Grid na RA
          */
-        GridDataProjection gridData = getGridData(dadosRequisicao.chave());
+        // GridDataProjection gridData = getGridData(dadosRequisicao.chave());
         /**
          * Solicita Aprovação para IA
          */
-        String iaResponse = solicitarAprovacaoIA(dadosRequisicao.descricao(), gridData);
-        return processarResultadoIA(iaResponse, dadosRequisicao, gridData);
+        return dadosRequisicao;
+        // String iaResponse = solicitarAprovacaoIA(dadosRequisicao.descricao(), gridData);
+        // return processarResultadoIA(iaResponse, dadosRequisicao, gridData);
     }
 
     private Object processarResultadoIA(String iaResponse, RequisicaoProjection dadosRequisicao, GridDataProjection gridData) {
@@ -149,7 +150,7 @@ public class RaServicesImpl implements RaServices {
             String descricao = ra.fields().description().extractPlainText();
             String osChave = ra.fields().description().extractOsChave();
             String sipac = ra.fields().description().extractSipac();
-            Log.info("Requisição: chave=" + ra.key() + " osChave=" + osChave + " sipac=" + sipac);
+            Log.info("Requisição: chave=" + ra.key() + " osChave=" + osChave + " sipac=" + sipac + " Descricao=" + descricao);
             return new RequisicaoProjection(ra.key(), osChave, sipac, ra.fields().summary(), descricao);
         } catch (JsonProcessingException e) {
             throw new JiraException("Falha ao mapear resposta do Jira", e);
