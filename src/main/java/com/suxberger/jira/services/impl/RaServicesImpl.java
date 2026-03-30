@@ -150,11 +150,22 @@ public class RaServicesImpl implements RaServices {
             String descricao = ra.fields().description().extractPlainText();
             String osChave = ra.fields().description().extractOsChave();
             String sipac = ra.fields().description().extractSipac();
-            Log.info("Requisição: chave=" + ra.key() + " osChave=" + osChave + " sipac=" + sipac + " Descricao=" + descricao);
-            return new RequisicaoProjection(ra.key(), osChave, sipac, ra.fields().summary(), descricao);
+            String tituloQUO = criaResumoVtigerQUO(sipac, osChave);
+            Log.info("Requisição: chave=" + raChave + " osChave=" + osChave + " sipac=" + sipac + "Título QUO=" + tituloQUO + " Descricao=" + descricao);
+            return new RequisicaoProjection(raChave, osChave, sipac, tituloQUO, descricao);
         } catch (JsonProcessingException e) {
             throw new JiraException("Falha ao mapear resposta do Jira", e);
         }
     }
 
+    private String criaResumoVtigerQUO (String sipac, String osChave) {
+        String resolvedSipac = (!sipac.equals("NAO") && !sipac.equals("Não") && !sipac.equals("NÃO") && !sipac.equals("Nao")) ? sipac.trim() : "";
+        String resolvedOsChave = (!osChave.equals("NAO") && !osChave.equals("Não") && !osChave.equals("NÃO") && !osChave.equals("Nao")) ? osChave.trim() : "";
+
+        if (resolvedSipac.isEmpty() || resolvedSipac.isBlank()) {
+            return resolvedOsChave;
+        }
+        return resolvedSipac + "/" + resolvedOsChave;
+
+    }
 }
