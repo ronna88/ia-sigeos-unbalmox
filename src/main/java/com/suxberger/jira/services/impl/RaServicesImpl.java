@@ -47,13 +47,13 @@ public class RaServicesImpl implements RaServices {
         /**
          * Busca os dados do Grid na RA
          */
-        // GridDataProjection gridData = getGridData(dadosRequisicao.chave());
+        GridDataProjection gridData = getGridData(dadosRequisicao.chave());
         /**
          * Solicita Aprovação para IA
          */
-        return dadosRequisicao;
-        // String iaResponse = solicitarAprovacaoIA(dadosRequisicao.descricao(), gridData);
-        // return processarResultadoIA(iaResponse, dadosRequisicao, gridData);
+        // return dadosRequisicao;
+        String iaResponse = solicitarAprovacaoIA(dadosRequisicao.descricao(), gridData);
+        return processarResultadoIA(iaResponse, dadosRequisicao, gridData);
     }
 
     private Object processarResultadoIA(String iaResponse, RequisicaoProjection dadosRequisicao, GridDataProjection gridData) {
@@ -72,7 +72,7 @@ public class RaServicesImpl implements RaServices {
 
     private Object processarAprovacao(RequisicaoProjection dadosRequisicao, GridDataProjection gridData) {
         Log.info("Solicitação aprovada pela IA. Enviando aprovação para o Jira e criando cotação no Vtiger.");
-        String approvalId = obterAprovacaoPendente(dadosRequisicao.chave());
+        // String approvalId = obterAprovacaoPendente(dadosRequisicao.chave());
         Log.info("Approval ID obtido do Jira: " + approvalId);
         if (approvalId == null) {
             Log.info("Aprovação já realizada ou não disponível no Jira para: " + dadosRequisicao.chave());
