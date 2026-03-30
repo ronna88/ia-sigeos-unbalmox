@@ -119,7 +119,7 @@ class RaServicesImplTest {
         when(jiraClient.approveRequest(eq("RA-100"), eq("approval-1"))).thenReturn("OK");
         when(vtigerClient.criarCotacao(anyString(), eq("RA-100"), any())).thenReturn("Cotação criada com sucesso.");
 
-        Object result = raServices.getRADataProjection("RA-100");
+        Object result = raServices.entradaProcessamento("RA-100");
 
         assertNotNull(result);
         assertTrue(result.toString().contains("Cotação criada"));
@@ -135,7 +135,7 @@ class RaServicesImplTest {
         when(approvalAgent.ask(anyString())).thenReturn("Aprovado: ok");
         when(jiraClient.getApprovalStatus("UNB-500")).thenReturn(APPROVAL_ALREADY_APPROVED_JSON);
 
-        Object result = raServices.getRADataProjection("RA-100");
+        Object result = raServices.entradaProcessamento("RA-100");
 
         assertNotNull(result);
         assertTrue(result.toString().contains("Aprovação não disponível"));
@@ -151,7 +151,7 @@ class RaServicesImplTest {
         when(gridClient.getGridData("RA-100")).thenReturn(GRID_JSON);
         when(approvalAgent.ask(anyString())).thenReturn("Rejeitado: material incompatível");
 
-        Object result = raServices.getRADataProjection("RA-100");
+        Object result = raServices.entradaProcessamento("RA-100");
 
         assertEquals("Rejeitado: material incompatível", result);
         verify(whatsappClient).sendMessage(eq("RA-100"), eq("Rejeitado: material incompatível"));
@@ -168,7 +168,7 @@ class RaServicesImplTest {
         when(approvalAgent.ask(anyString())).thenReturn("Talvez sim, talvez não");
 
         IntegracaoException ex = assertThrows(IntegracaoException.class,
-                () -> raServices.getRADataProjection("RA-100"));
+                () -> raServices.entradaProcessamento("RA-100"));
 
         assertTrue(ex.getMessage().contains("Resposta inesperada da IA"));
         verify(whatsappClient, never()).sendMessage(anyString(), anyString());
@@ -188,7 +188,7 @@ class RaServicesImplTest {
         when(approvalAgent.ask(anyString())).thenReturn("Aprovado: tudo certo");
         when(jiraClient.getApprovalStatus("UNB-500")).thenReturn(approvalEmptyJson);
 
-        Object result = raServices.getRADataProjection("RA-100");
+        Object result = raServices.entradaProcessamento("RA-100");
 
         assertTrue(result.toString().contains("Aprovação não disponível"));
         verify(jiraClient, never()).approveRequest(anyString(), anyString());
