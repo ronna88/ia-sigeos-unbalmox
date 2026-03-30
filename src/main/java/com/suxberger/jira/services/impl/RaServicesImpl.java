@@ -80,6 +80,7 @@ public class RaServicesImpl implements RaServices {
         // }
         // String approveResponse = jiraClient.approveRequest(dadosRequisicao.chave(), approvalId);
         // Log.info(approveResponse);
+        Log.info("Grid Data: " + gridData);
         String vtigerResponse = criarCotacaoVtiger(dadosRequisicao.summary(), dadosRequisicao.chave(), gridData);
         Log.info(vtigerResponse);
         return "Solicitação aprovada e cotação criada no Vtiger: " + vtigerResponse;
