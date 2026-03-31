@@ -17,6 +17,8 @@ import com.suxberger.jira.services.RaServices;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 
+import java.text.Normalizer;
+
 @ApplicationScoped
 public class RaServicesImpl implements RaServices {
 
@@ -170,14 +172,26 @@ public class RaServicesImpl implements RaServices {
         }
     }
 
-    private String criaResumoVtigerQUO (String sipac, String osChave) {
-        String resolvedSipac = (!sipac.equals("NAO") && !sipac.equals("Não") && !sipac.equals("NÃO") && !sipac.equals("Nao")) ? sipac.trim() : "";
-        String resolvedOsChave = (!osChave.equals("NAO") && !osChave.equals("Não") && !osChave.equals("NÃO") && !osChave.equals("Nao")) ? osChave.trim() : "";
+    private String removeAccents(String input) {
+        if (input == null) return null;
+        return Normalizer.normalize(input, Normalizer.Form.NFD)
+                .replaceAll("\\p{InCombiningDiacriticalMarks}+", "");
+    }
 
-        if (resolvedSipac.isEmpty() || resolvedSipac.isBlank()) {
+    private String criaResumoVtigerQUO(String sipac, String osChave) {
+        String trimmedSipac = sipac.trim();
+        String trimmedOsChave = osChave.trim();
+        
+        String normalizedSipac = removeAccents(trimmedSipac);
+        String normalizedOsChave = removeAccents(trimmedOsChave);
+        
+        String resolvedSipac = !normalizedSipac.equalsIgnoreCase("NAO") ? trimmedSipac : "";
+        String resolvedOsChave = !normalizedOsChave.equalsIgnoreCase("NAO") ? trimmedOsChave : "";
+
+        if (resolvedSipac.isBlank()) {
             return resolvedOsChave;
         }
-        return resolvedSipac + "/" + resolvedOsChave;
 
+        return resolvedSipac + "/" + resolvedOsChave;
     }
 }
