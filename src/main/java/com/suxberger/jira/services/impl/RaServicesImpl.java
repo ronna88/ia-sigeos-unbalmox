@@ -108,11 +108,13 @@ public class RaServicesImpl implements RaServices {
         }
     }
 
-    private String solicitarAprovacaoIA(String raDescription, GridDataProjection gridData) {
+    private String solicitarAprovacaoIA(String raDescricao, GridDataProjection gridData) {
         String approvalRequest =
                 String.format("Solicitação de aprovação para a Requisição de materiais. " +
-                        "Considere essas solicitações para avaliar os materiais: %s" +
-                        "Materiais solicitados: %s", raDescription, gridData);
+                        "Considere as descrições SIPAC e a Descrição da OS: %s" +
+                        " para poder avaliar a solicitação. Ambas as descrições são embasamento para aprovação ou não dos materiais. " +
+                        "Materiais solicitados: %s", raDescricao, gridData);
+
         Log.debug("Approval Request: " + approvalRequest);
         return approvalAgent.ask(approvalRequest);
     }
@@ -172,11 +174,12 @@ public class RaServicesImpl implements RaServices {
         }
     }
 
-    private String removeAccents(String input) {
-        if (input == null) return null;
-        return Normalizer.normalize(input, Normalizer.Form.NFD)
-                .replaceAll("\\p{InCombiningDiacriticalMarks}+", "");
-    }
+   private String removeAccents(String input) {
+       if (input == null) return null;
+       String normalized = Normalizer.normalize(input, Normalizer.Form.NFD)
+               .replaceAll("\\p{InCombiningDiacriticalMarks}+", "");
+       return normalized.replace("\"", "");
+   }
 
     private String criaResumoVtigerQUO(String sipac, String osChave) {
         String trimmedSipac = sipac.trim();
