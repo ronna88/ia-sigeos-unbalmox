@@ -174,22 +174,33 @@ public class RaServicesImpl implements RaServices {
         }
     }
 
-   private String removeAccents(String input) {
-       if (input == null) return null;
-       String normalized = Normalizer.normalize(input, Normalizer.Form.NFD)
-               .replaceAll("\\p{InCombiningDiacriticalMarks}+", "");
-       return normalized.replace("\"", "");
+   private String arrumarString(String texto) {
+        String emBranco = "";
+
+        if (texto == null || texto.equals("")) {
+            return emBranco;
+        }
+
+        if (texto.contains("\"")) {
+            texto = texto.replace("\"", "");
+        }
+
+       texto = texto.toLowerCase();
+
+        if (texto.equals("nao") || texto.equals("não") ) {
+            return emBranco;
+        }
+
+        return texto;
    }
 
     private String criaResumoVtigerQUO(String sipac, String osChave) {
         String trimmedSipac = sipac.trim();
         String trimmedOsChave = osChave.trim();
         
-        String normalizedSipac = removeAccents(trimmedSipac);
-        String normalizedOsChave = removeAccents(trimmedOsChave);
-        
-        String resolvedSipac = !normalizedSipac.equalsIgnoreCase("NAO") ? trimmedSipac : "";
-        String resolvedOsChave = !normalizedOsChave.equalsIgnoreCase("NAO") ? trimmedOsChave : "";
+        String resolvedSipac = arrumarString(trimmedSipac);
+        String resolvedOsChave = arrumarString(trimmedOsChave);
+
 
         if (resolvedSipac.isBlank()) {
             return resolvedOsChave;
