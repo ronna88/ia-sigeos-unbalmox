@@ -54,7 +54,7 @@ public record RADataProjection(
             if (matcher.find()) {
                 return matcher.group(1);
             }
-            return "NAO";
+            return "";
         }
 
         public String extractPlainText() {
