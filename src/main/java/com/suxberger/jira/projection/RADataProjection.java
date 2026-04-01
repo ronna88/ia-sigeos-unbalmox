@@ -49,7 +49,7 @@ public record RADataProjection(
         public String extractSipac() {
             String texto = extractPlainText();
             java.util.regex.Matcher matcher = java.util.regex.Pattern
-                    .compile("(?i)n[úu]mero\\s+sipac:\\s*(\\S+)")
+                    .compile("(?i)(?:n[úu]mero\\s+)?sipac:\\s*(\\S+)")
                     .matcher(texto);
             if (matcher.find()) {
                 return matcher.group(1);
