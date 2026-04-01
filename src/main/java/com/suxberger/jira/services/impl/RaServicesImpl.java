@@ -185,7 +185,7 @@ public class RaServicesImpl implements RaServices {
             texto = texto.replace("\"", "");
         }
 
-       texto = texto.toLowerCase();
+       texto = texto.toUpperCase();
 
         if (texto.equals("nao") || texto.equals("não") ) {
             return emBranco;
