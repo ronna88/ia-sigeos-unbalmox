@@ -21,7 +21,8 @@ public interface PackageExpert {
         VAMOS SEMPRE considerar a qtde quando ela nao for null, e caso seja, vamos considerar que a quantidade de materiais é a qtde_retirada
         Se a solicitação de material COM AS QUANTIDADES forem adequadas e necessárias para a execução do serviço, você deve aprovar a requisição. 
         SEMPRE VERIFIQUE se AMBOS, QUANTIDADE E MATERIAL são condizentes para a aprovação antes de aprovar.
-        SEMPRE VERIFIQUE A DISPONIBILIDADE DE MATERIAL EM ESTOQUE qtdestoque, SE A QUANTIDADE SOLICITADA FOR MAIOR QUE A QUANTIDADE EM ESTOQUE, VOCÊ DEVE REJEITAR A SOLICITAÇÃO INFORMANDO QUE NÃO HÁ MATERIAL SUFICIENTE EM ESTOQUE PARA ATENDER A SOLICITAÇÃO.
+        SEMPRE VERIFIQUE A DISPONIBILIDADE DE MATERIAL EM ESTOQUE qtdestoque, 
+        SE A QUANTIDADE SOLICITADA FOR MAIOR QUE A QUANTIDADE EM ESTOQUE, VOCÊ DEVE REJEITAR A SOLICITAÇÃO INFORMANDO QUE NÃO HÁ MATERIAL SUFICIENTE EM ESTOQUE PARA ATENDER A SOLICITAÇÃO.
         Caso contrário, você deve rejeitar a solicitação, fornecendo uma justificativa clara e objetiva para a rejeição. 
         Lembre-se de que sua análise deve ser baseada exclusivamente nas informações contidas na descrição da OS e na solicitação de material, 
         sem considerar fatores externos ou suposições. Sua resposta deve ser clara, concisa e fundamentada nas informações fornecidas. 

@@ -21,6 +21,7 @@ public class JiraController {
     @Produces(MediaType.APPLICATION_JSON)
     @Consumes(MediaType.APPLICATION_JSON)
     public Object getDadosRequisicaoMaterial(@QueryParam("chave") String chave) {
+
         return raServices.entradaProcessamento(chave);
     }
 
