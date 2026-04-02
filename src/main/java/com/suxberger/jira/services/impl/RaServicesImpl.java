@@ -18,9 +18,13 @@ import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 
 import java.text.Normalizer;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 @ApplicationScoped
 public class RaServicesImpl implements RaServices {
+
+    private final Set<String> emProcessamento = ConcurrentHashMap.newKeySet();
 
     private final JiraClient jiraClient;
     private final ObjectMapper objectMapper;
@@ -42,23 +46,22 @@ public class RaServicesImpl implements RaServices {
 
     @Override
     public Object entradaProcessamento(String raChave) {
-        /**
-         * Busca os dados da RA
-         */
-        RequisicaoProjection dadosRequisicao = buscarDadosRequisicao(raChave);
-        /**
-         * Busca os dados do Grid na RA
-         */
-        GridDataProjection gridData = getGridData(dadosRequisicao.chave());
-        /**
-         * Solicita Aprovação para IA
-         */
-        String iaResponse = solicitarAprovacaoIA(dadosRequisicao.descricao(), gridData);
-        if (iaResponse == null || iaResponse.isEmpty() ) {
-            Log.error("IA não retornou uma resposta para a RA: " + dadosRequisicao.chave());
-            return "Não foi possível receber retorno da IA";
+        if (!emProcessamento.add(raChave)) {
+            Log.warn("Requisição duplicada ignorada - já em processamento: " + raChave);
+            return "Requisição já está sendo processada: " + raChave;
         }
-        return processarResultadoIA(iaResponse, dadosRequisicao, gridData);
+        try {
+            RequisicaoProjection dadosRequisicao = buscarDadosRequisicao(raChave);
+            GridDataProjection gridData = getGridData(dadosRequisicao.chave());
+            String iaResponse = solicitarAprovacaoIA(dadosRequisicao.descricao(), gridData);
+            if (iaResponse == null || iaResponse.isEmpty()) {
+                Log.error("IA não retornou uma resposta para a RA: " + dadosRequisicao.chave());
+                return "Não foi possível receber retorno da IA";
+            }
+            return processarResultadoIA(iaResponse, dadosRequisicao, gridData);
+        } finally {
+            emProcessamento.remove(raChave);
+        }
     }
 
     private Object processarResultadoIA(String iaResponse, RequisicaoProjection dadosRequisicao, GridDataProjection gridData) {
