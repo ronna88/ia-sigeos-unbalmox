@@ -20,7 +20,7 @@ public record RADataProjection(
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record CreatorProjection(String emailAddress){}
+    public record CreatorProjection(String displayName){}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record DescriptionProjection(@JsonProperty("content")

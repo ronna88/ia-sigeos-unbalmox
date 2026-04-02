@@ -6,6 +6,6 @@ public record RequisicaoProjection(
         String sipac,
         String summary,
         String descricao,
-        String creatorEmail
+        String displayName
 ) {
 }
