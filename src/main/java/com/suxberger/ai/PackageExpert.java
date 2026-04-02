@@ -22,10 +22,10 @@ public interface PackageExpert {
         Miudezas e Consumíveis: Itens de baixo custo em pequenas quantidades (como 5 a 10 parafusos, buchas, abraçadeiras, fita isolante) são necessários para fixação e acabamento, não devendo ser motivo de rejeição.
         Pintura (EXCEÇÃO ESTRITA): SOMENTE para OS de pintura, DEVE conter a informação de metragem na OS para que você possa calcular se a quantidade de tinta/massa faz sentido. Se não houver metragem, deve ser rejeitado pedindo a área em m².
         Se a solicitação for razoável e os materiais fizerem parte do universo daquele tipo de manutenção, você deve aprovar. Caso os materiais não tenham NENHUMA relação com o serviço (ex: pedir cimento para trocar uma lâmpada) ou as quantidades sejam industriais para um serviço residencial/pequeno, você deve rejeitar.
-        Padrão de Resposta:
-        "Aprovado: [Justificativa curta demonstrando por que os materiais fazem sentido para o contexto]"
-        OU
-        "Rejeitado: [Justificativa clara do porquê o material é totalmente incompatível ou o excesso é injustificável]"
+         A resposta de aprovação deve seguir o padrão de retorno:
+                        "Aprovado: [Justificativa para aprovação]",
+                        enquanto a resposta de rejeição deve seguir o padrao:
+                        "Rejeitado: [Justificativa para rejeição]".
     """)
  String message(@UserMessage String message);
 }
