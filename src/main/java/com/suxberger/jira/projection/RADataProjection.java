@@ -14,9 +14,13 @@ public record RADataProjection(
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record FieldsProjection(
             DescriptionProjection description,
-            String summary
+            String summary,
+            CreatorProjection creator
     ) {
     }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record CreatorProjection(String emailAddress){}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record DescriptionProjection(@JsonProperty("content")

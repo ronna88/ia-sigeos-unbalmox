@@ -89,7 +89,7 @@ public class RaServicesImpl implements RaServices {
         String approveResponse = jiraClient.approveRequest(dadosRequisicao.chave(), approvalId);
         Log.info(approveResponse);
 
-        String vtigerResponse = criarCotacaoVtiger(dadosRequisicao.summary(), dadosRequisicao.chave(), gridData);
+        String vtigerResponse = criarCotacaoVtiger(dadosRequisicao.summary(), dadosRequisicao.chave(), dadosRequisicao.creatorEmail(), gridData);
         Log.info(vtigerResponse);
         return "Solicitação aprovada e cotação criada no Vtiger: " + vtigerResponse;
     }
@@ -122,8 +122,8 @@ public class RaServicesImpl implements RaServices {
         return approvalAgent.ask(approvalRequest);
     }
 
-    private String criarCotacaoVtiger(String raSummary, String raChave, GridDataProjection gridData) {
-        String vtigerResponse = vtigerClient.criarCotacao(raSummary, raChave, gridData);
+    private String criarCotacaoVtiger(String raSummary, String raChave, String creatorEmail, GridDataProjection gridData) {
+        String vtigerResponse = vtigerClient.criarCotacao(raSummary, raChave, creatorEmail, gridData);
         Log.info("Vtiger cotação criada: " + vtigerResponse);
         return vtigerResponse;
     }
@@ -165,8 +165,9 @@ public class RaServicesImpl implements RaServices {
             String osChave = ra.fields().description().extractOsChave();
             String sipac = ra.fields().description().extractSipac();
             String tituloQUO = criaResumoVtigerQUO(sipac, osChave);
+            String creatorEmail = ra.fields().creator().emailAddress();
             Log.info("Requisição: chave=" + raChave + " osChave=" + osChave + " sipac=" + sipac + "Título QUO=" + tituloQUO + " Descricao=" + descricao);
-            return new RequisicaoProjection(raChave, osChave, sipac, tituloQUO, descricao);
+            return new RequisicaoProjection(raChave, osChave, sipac, tituloQUO, descricao, creatorEmail);
         } catch (IntegracaoException e) {
             Log.error("Erro de integração ao buscar dados da RA: " + raChave, e);
             notificarRejeicao(raChave, "Erro de integração ao buscar dados da RA: " + raChave);

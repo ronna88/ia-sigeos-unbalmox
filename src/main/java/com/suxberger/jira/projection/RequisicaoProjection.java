@@ -5,6 +5,7 @@ public record RequisicaoProjection(
         String osChave,
         String sipac,
         String summary,
-        String descricao
+        String descricao,
+        String creatorEmail
 ) {
 }

@@ -99,7 +99,7 @@ public class VtigerClient {
         }
     }
 
-    public String criarCotacao(String subject, String raChave, GridDataProjection gridData) {
+    public String criarCotacao(String subject, String raChave, String creatorEmail, GridDataProjection gridData) {
         LoginResult loginResult = login();
 
         Map<String, Object> quoteData = new LinkedHashMap<>();
@@ -112,6 +112,7 @@ public class VtigerClient {
         quoteData.put("ship_street", "-");
         quoteData.put("hdnTaxType", "individual");
         quoteData.put("currency_id", "21x1");
+        quoteData.put("cf_908", creatorEmail);
 
         List<Map<String, Object>> lineItems = new ArrayList<>();
         int sequencia = 1;
