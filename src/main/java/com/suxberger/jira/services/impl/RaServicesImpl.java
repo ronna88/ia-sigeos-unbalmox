@@ -144,7 +144,7 @@ public class RaServicesImpl implements RaServices {
         return iaResponse;
     }
 
-    private GridDataProjection getGridData(String raChave) {
+    public GridDataProjection getGridData(String raChave) {
         String responseGrid = gridClient.getGridData(raChave);
         Log.debug("Grid raw response: " + responseGrid);
         try {
@@ -157,7 +157,7 @@ public class RaServicesImpl implements RaServices {
         }
     }
 
-    private RequisicaoProjection buscarDadosRequisicao(String raChave) {
+    public RequisicaoProjection buscarDadosRequisicao(String raChave) {
         try {
             String body = jiraClient.getOs(raChave);
             RADataProjection ra = objectMapper.readValue(body, RADataProjection.class);
