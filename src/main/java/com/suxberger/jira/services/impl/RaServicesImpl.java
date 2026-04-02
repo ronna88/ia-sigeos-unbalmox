@@ -132,9 +132,10 @@ public class RaServicesImpl implements RaServices {
 
     private String limparRespostaIA(String iaResponse) {
         Log.info(iaResponse);
-        if (iaResponse.startsWith("Aprovado:")) {
+        String limpa = iaResponse.replaceFirst("^\\*{1,3}", "").trim();
+        if (limpa.startsWith("Aprovado:") || limpa.startsWith("Aprovado*")) {
             return "Aprovado";
-        } else if (iaResponse.startsWith("Rejeitado:")) {
+        } else if (limpa.startsWith("Rejeitado:") || limpa.startsWith("Rejeitado*")) {
             return "Rejeitado";
         }
         return iaResponse;
