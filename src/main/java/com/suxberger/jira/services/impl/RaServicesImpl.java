@@ -146,7 +146,15 @@ public class RaServicesImpl implements RaServices {
     public RequisicaoProjection buscarDadosRequisicao(String raChave) {
         try {
             String body = jiraClient.getOs(raChave);
+            Log.info("Resposta bruta do Jira para " + raChave + ": " + body);
             RADataProjection ra = objectMapper.readValue(body, RADataProjection.class);
+            Log.info("Fields mapeados: customfield_10085=" + ra.fields().customfield_10085()
+                    + " | customfield_10283=" + ra.fields().customfield_10283()
+                    + " | customfield_10286=" + ra.fields().customfield_10286()
+                    + " | customfield_10285=" + ra.fields().customfield_10285()
+                    + " | customfield_10287=" + ra.fields().customfield_10287()
+                    + " | description=" + ra.fields().description()
+                    + " | creator=" + ra.fields().creator());
             String descricao = ra.fields().description().extractPlainText();
             String OSDescricao = ra.fields().customfield_10286().extractPlainText();
             String SIPACDescricao = ra.fields().customfield_10285().extractPlainText();
