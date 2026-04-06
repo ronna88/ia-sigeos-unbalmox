@@ -42,9 +42,10 @@ public class VtigerServicesImpl implements VtigerServices {
         }
     }
 
-
-
-
+    @Override
+    public String criarCotacao(String raSummary, String raChave, String displayName, GridDataProjection gridData) {
+        return vtigerClient.criarCotacao(raSummary, raChave, displayName, gridData);
+    }
 
 
 }

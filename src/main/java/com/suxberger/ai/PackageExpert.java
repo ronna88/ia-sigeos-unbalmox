@@ -18,6 +18,8 @@ public interface PackageExpert {
         1)  qtde=null, qtde_retirada=2 -> nesse caso a quantidade a ser considerada é a qtde_retirada
         2) qtde=2, qtde_retirada=2 -> nesse caso a quantidade a ser considerada é a qtde
         3) qtde=2, qtde_retirada=null
+        **PARA SERVIÇOS COM CABOS ENVOLVIDOS NA REQUISIÇÃO OU NO SERVIÇO** o material ABRACADEIRA NYLON, pode ser utilizado! 
+        ** O material Tampa PVC cinza condute 1 posto 3/4" e suas variantes, são tampas também para interruptores. Lembre-se de considerar as tampas! 
         VAMOS SEMPRE considerar a qtde quando ela nao for null, e caso seja, vamos considerar que a quantidade de materiais é a qtde_retirada
         Se a solicitação de material COM AS QUANTIDADES forem adequadas e necessárias para a execução do serviço, você deve aprovar a requisição. 
         SEMPRE VERIFIQUE se AMBOS, QUANTIDADE E MATERIAL são condizentes para a aprovação antes de aprovar.

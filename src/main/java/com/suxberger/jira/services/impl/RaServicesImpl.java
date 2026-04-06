@@ -13,11 +13,12 @@ import com.suxberger.jira.projection.ApprovalStatusProjection;
 import com.suxberger.jira.projection.GridDataProjection;
 import com.suxberger.jira.projection.RADataProjection;
 import com.suxberger.jira.projection.RequisicaoProjection;
+import com.suxberger.jira.services.IAServices;
 import com.suxberger.jira.services.RaServices;
+import com.suxberger.jira.services.VtigerServices;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 
-import java.text.Normalizer;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -28,19 +29,18 @@ public class RaServicesImpl implements RaServices {
 
     private final JiraClient jiraClient;
     private final ObjectMapper objectMapper;
-    private final ApprovalAgent approvalAgent;
+    private final IAServices iaServices;
     private final GridClient gridClient;
-    private final VtigerClient vtigerClient;
+    private final VtigerServices vtigerServices;
     private final WhatsappClient whatsappClient;
 
     public RaServicesImpl(JiraClient jiraClient, ObjectMapper objectMapper,
-                          ApprovalAgent approvalAgent, GridClient gridClient,
-                          VtigerClient vtigerClient, WhatsappClient whatsappClient) {
+                          GridClient gridClient, IAServices iaServices, VtigerServices vtigerServices, WhatsappClient whatsappClient) {
         this.jiraClient = jiraClient;
         this.objectMapper = objectMapper;
-        this.approvalAgent = approvalAgent;
+        this.iaServices = iaServices;
         this.gridClient = gridClient;
-        this.vtigerClient = vtigerClient;
+        this.vtigerServices = vtigerServices;
         this.whatsappClient = whatsappClient;
     }
 
@@ -53,7 +53,7 @@ public class RaServicesImpl implements RaServices {
         try {
             RequisicaoProjection dadosRequisicao = buscarDadosRequisicao(raChave);
             GridDataProjection gridData = getGridData(dadosRequisicao.chave());
-            String iaResponse = solicitarAprovacaoIA(dadosRequisicao.descricao(), gridData);
+            String iaResponse = iaServices.solicitarAprovacaoIA(dadosRequisicao.descricao(), gridData);
             if (iaResponse == null || iaResponse.isEmpty()) {
                 Log.error("IA não retornou uma resposta para a RA: " + dadosRequisicao.chave());
                 return "Não foi possível receber retorno da IA";
@@ -64,8 +64,8 @@ public class RaServicesImpl implements RaServices {
         }
     }
 
-    private Object processarResultadoIA(String iaResponse, RequisicaoProjection dadosRequisicao, GridDataProjection gridData) {
-        switch (limparRespostaIA(iaResponse)) {
+    private String processarResultadoIA(String iaResponse, RequisicaoProjection dadosRequisicao, GridDataProjection gridData) {
+        switch (iaResponse) {
             case "Aprovado":
                 return processarAprovacao(dadosRequisicao, gridData);
             case "Rejeitado":
@@ -78,7 +78,7 @@ public class RaServicesImpl implements RaServices {
         }
     }
 
-    private Object processarAprovacao(RequisicaoProjection dadosRequisicao, GridDataProjection gridData) {
+    private String processarAprovacao(RequisicaoProjection dadosRequisicao, GridDataProjection gridData) {
         Log.info("Solicitação aprovada pela IA. Enviando aprovação para o Jira...");
         String approvalId = obterAprovacaoPendente(dadosRequisicao.chave());
         Log.info("Approval ID obtido do Jira: " + approvalId);
@@ -89,7 +89,7 @@ public class RaServicesImpl implements RaServices {
         String approveResponse = jiraClient.approveRequest(dadosRequisicao.chave(), approvalId);
         Log.info(approveResponse);
 
-        String vtigerResponse = criarCotacaoVtiger(dadosRequisicao.summary(), dadosRequisicao.chave(), dadosRequisicao.displayName(), gridData);
+        String vtigerResponse = vtigerServices.criarCotacao(dadosRequisicao.summary(), dadosRequisicao.chave(), dadosRequisicao.displayName(), gridData);
         Log.info(vtigerResponse);
         return "Solicitação aprovada e cotação criada no Vtiger: " + vtigerResponse;
     }
@@ -111,38 +111,12 @@ public class RaServicesImpl implements RaServices {
         }
     }
 
-    private String solicitarAprovacaoIA(String raDescricao, GridDataProjection gridData) {
-        String approvalRequest =
-                String.format("Solicitação de aprovação para a Requisição de materiais. " +
-                        "Considere as descrições SIPAC e a Descrição da OS: %s" +
-                        " para poder avaliar a solicitação. Ambas as descrições são embasamento para aprovação ou não dos materiais. " +
-                        "Materiais solicitados: %s", raDescricao, gridData);
-
-        Log.debug("Approval Request: " + approvalRequest);
-        return approvalAgent.ask(approvalRequest);
-    }
-
-    private String criarCotacaoVtiger(String raSummary, String raChave, String displayName, GridDataProjection gridData) {
-        String vtigerResponse = vtigerClient.criarCotacao(raSummary, raChave, displayName, gridData);
-        Log.info("Vtiger cotação criada: " + vtigerResponse);
-        return vtigerResponse;
-    }
 
     private void notificarRejeicao(String chave, String mensagem) {
         Log.info("Notificando rejeição para Gabriel via WhatsApp. Chave: " + chave + " | Mensagem: " + mensagem);
         whatsappClient.sendMessage(chave, mensagem);
     }
 
-    private String limparRespostaIA(String iaResponse) {
-        Log.info(iaResponse);
-        String limpa = iaResponse.replaceFirst("^\\*{1,3}", "").trim();
-        if (limpa.startsWith("Aprovado:") || limpa.startsWith("Aprovado*")) {
-            return "Aprovado";
-        } else if (limpa.startsWith("Rejeitado:") || limpa.startsWith("Rejeitado*")) {
-            return "Rejeitado";
-        }
-        return iaResponse;
-    }
 
     public GridDataProjection getGridData(String raChave) {
         String responseGrid = gridClient.getGridData(raChave);
@@ -192,10 +166,9 @@ public class RaServicesImpl implements RaServices {
 
        texto = texto.toUpperCase();
 
-        if (texto.equals("nao") || texto.equals("não") ) {
+        if (texto.equals("NAO") || texto.equals("NÃO") ) {
             return emBranco;
         }
-
         return texto;
    }
 

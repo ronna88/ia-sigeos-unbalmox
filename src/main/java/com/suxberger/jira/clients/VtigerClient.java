@@ -18,9 +18,11 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @ApplicationScoped
 public class VtigerClient {
@@ -115,11 +117,17 @@ public class VtigerClient {
         quoteData.put("cf_908", displayName);
 
         List<Map<String, Object>> lineItems = new ArrayList<>();
+        Set<String> produtosAdicionados = new HashSet<>();
         int sequencia = 1;
         for (GridDataProjection.RowsProjection row : gridData.rows()) {
             String prodId = row.columns().id_vtiger() != null
                     ? row.columns().id_vtiger()
                     : row.columns().desc().productid();
+
+            if (!produtosAdicionados.add(prodId)) {
+                Log.warn("Produto duplicado ignorado: " + prodId);
+                continue;
+            }
 
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("productid", "14x" + prodId);
