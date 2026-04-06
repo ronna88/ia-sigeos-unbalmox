@@ -64,8 +64,10 @@ public class RaServicesImpl implements RaServices {
         }
     }
 
+
     private String processarResultadoIA(String iaResponse, RequisicaoProjection dadosRequisicao, GridDataProjection gridData) {
-        switch (iaResponse) {
+       String respostaLimpa = iaServices.limpezaResposta(iaResponse).toString();
+        switch (respostaLimpa) {
             case "Aprovado":
                 return processarAprovacao(dadosRequisicao, gridData);
             case "Rejeitado":

@@ -22,8 +22,7 @@ public class IAServicesImpl implements IAServices {
                         "Materiais solicitados: %s", descricao, gridData);
 
         Log.debug("Approval Request: " + approvalRequest);
-        String iaResponse = approvalAgent.ask(approvalRequest);
-        return limpezaResposta(iaResponse);
+                return approvalAgent.ask(approvalRequest);
     }
 
     @Override
