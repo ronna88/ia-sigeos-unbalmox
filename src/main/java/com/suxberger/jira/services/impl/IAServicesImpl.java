@@ -14,12 +14,12 @@ public class IAServicesImpl implements IAServices {
     }
 
     @Override
-    public String solicitarAprovacaoIA(String descricao, Object gridData) {
+    public String solicitarAprovacaoIA(String dadosRequisicao, Object gridData) {
         String approvalRequest =
                 String.format("Solicitação de aprovação para a Requisição de materiais. " +
-                        "Considere as descrições SIPAC e a Descrição da OS: %s" +
-                        " para poder avaliar a solicitação. Ambas as descrições são embasamento para aprovação ou não dos materiais. " +
-                        "Materiais solicitados: %s", descricao, gridData);
+                        "Considere as descrições SIPAC e a Descrição da OS juntamente com a Descrição Justificativa (SERVIÇO QUE VAI SER REALIZADO)" +
+                        " para poder avaliar a solicitação. AS 3 descrições são embasamento para aprovação ou não dos materiais. " +
+                        "SEGUE: ", dadosRequisicao, gridData);
 
         Log.debug("Approval Request: " + approvalRequest);
                 return approvalAgent.ask(approvalRequest);
