@@ -28,10 +28,10 @@ public class IAServicesImpl implements IAServices {
     @Override
     public String limpezaResposta(String iaResponse) {
         Log.info(iaResponse);
-        String limpa = iaResponse.replaceFirst("^\\*{1,3}", "").trim();
-        if (limpa.startsWith("Aprovado:") || limpa.startsWith("Aprovado*")) {
+        String limpa = iaResponse.replaceAll("^[\\s*#]+|[\\s*]+$", "");
+        if (limpa.startsWith("Aprovado")) {
             return "Aprovado";
-        } else if (limpa.startsWith("Rejeitado:") || limpa.startsWith("Rejeitado*")) {
+        } else if (limpa.startsWith("Rejeitado")) {
             return "Rejeitado";
         }
         return limpa;
