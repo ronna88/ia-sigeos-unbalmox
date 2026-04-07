@@ -2,8 +2,10 @@ package com.suxberger.jira.services.impl;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.suxberger.ai.ApprovalAgent;
 import com.suxberger.jira.clients.GridClient;
 import com.suxberger.jira.clients.JiraClient;
+import com.suxberger.jira.clients.VtigerClient;
 import com.suxberger.jira.clients.WhatsappClient;
 import com.suxberger.jira.exception.IntegracaoException;
 import com.suxberger.jira.exception.JiraException;
@@ -31,7 +33,6 @@ public class RaServicesImpl implements RaServices {
     private final GridClient gridClient;
     private final VtigerServices vtigerServices;
     private final WhatsappClient whatsappClient;
-    private RADataProjection ra;
 
     public RaServicesImpl(JiraClient jiraClient, ObjectMapper objectMapper,
                           GridClient gridClient, IAServices iaServices, VtigerServices vtigerServices, WhatsappClient whatsappClient) {
@@ -52,9 +53,7 @@ public class RaServicesImpl implements RaServices {
         try {
             RequisicaoProjection dadosRequisicao = buscarDadosRequisicao(raChave);
             GridDataProjection gridData = getGridData(dadosRequisicao.chave());
-            String textoIA = gerarTextoParaIA(dadosRequisicao);
-            Log.info(textoIA);
-            String iaResponse = iaServices.solicitarAprovacaoIA(textoIA, gridData);
+            String iaResponse = iaServices.solicitarAprovacaoIA(dadosRequisicao.descricao(), gridData);
             if (iaResponse == null || iaResponse.isEmpty()) {
                 Log.error("IA não retornou uma resposta para a RA: " + dadosRequisicao.chave());
                 return "Não foi possível receber retorno da IA";
@@ -65,23 +64,12 @@ public class RaServicesImpl implements RaServices {
         }
     }
 
-    private String gerarTextoParaIA(RequisicaoProjection dadosRequisicao) {
-        return "Dados da requisição: " +
-                "Link OS MÃE: " + dadosRequisicao.descricao() + ", " +
-                "Número SIPAC: " + dadosRequisicao.sipac() + ", " +
-                "Descrição SIPAC: " + dadosRequisicao.SIPACDescricao() + ", " +
-                "Número da OS: " + dadosRequisicao.chave() + ", " +
-                "Descrição OS: " + dadosRequisicao.OSDescricao() + ", " +
-                "Justificativa: " + dadosRequisicao.JustificativaDescricao() + ", " +
-                "Criador da requisição: " + dadosRequisicao.displayName();
-    }
-
 
     private String processarResultadoIA(String iaResponse, RequisicaoProjection dadosRequisicao, GridDataProjection gridData) {
        String respostaLimpa = iaServices.limpezaResposta(iaResponse).toString();
         switch (respostaLimpa) {
             case "Aprovado":
-                return processarAprovacao(dadosRequisicao, gridData, iaResponse);
+                return processarAprovacao(dadosRequisicao, gridData);
             case "Rejeitado":
                 Log.info("Solicitação rejeitada pela IA. Notificar Gabriel pelo WhatsApp.");
                 notificarRejeicao(dadosRequisicao.chave(), iaResponse);
@@ -92,7 +80,7 @@ public class RaServicesImpl implements RaServices {
         }
     }
 
-    private String processarAprovacao(RequisicaoProjection dadosRequisicao, GridDataProjection gridData, String iaResponse) {
+    private String processarAprovacao(RequisicaoProjection dadosRequisicao, GridDataProjection gridData) {
         Log.info("Solicitação aprovada pela IA. Enviando aprovação para o Jira...");
         String approvalId = obterAprovacaoPendente(dadosRequisicao.chave());
         Log.info("Approval ID obtido do Jira: " + approvalId);
@@ -105,7 +93,6 @@ public class RaServicesImpl implements RaServices {
 
         String vtigerResponse = vtigerServices.criarCotacao(dadosRequisicao.summary(), dadosRequisicao.chave(), dadosRequisicao.displayName(), gridData);
         Log.info(vtigerResponse);
-        whatsappClient.sendMessage(dadosRequisicao.chave(), iaResponse);
         return "Solicitação aprovada e cotação criada no Vtiger: " + vtigerResponse;
     }
 
@@ -149,29 +136,14 @@ public class RaServicesImpl implements RaServices {
     public RequisicaoProjection buscarDadosRequisicao(String raChave) {
         try {
             String body = jiraClient.getOs(raChave);
-            // Log.info("Resposta bruta do Jira para " + raChave + ": " + body);
             RADataProjection ra = objectMapper.readValue(body, RADataProjection.class);
-            Log.info("Fields mapeados: Número da OS=" + ra.fields().customfield_10284()
-                    + " | Número SIPAC=" + ra.fields().customfield_10283()
-                    + " | Descrição OS=" + ra.fields().customfield_10286()
-                    + " | Descrição SIPAC=" + ra.fields().customfield_10285()
-                    + " | Justificativa=" + ra.fields().customfield_10287()
-                    + " | description=" + ra.fields().description()
-                    + " | creator=" + ra.fields().creator());
             String descricao = ra.fields().description().extractPlainText();
-            String OSDescricao = ra.fields().customfield_10286().extractPlainText();
-            String SIPACDescricao = ra.fields().customfield_10285().extractPlainText();
-            String justificativaDescricao = ra.fields().customfield_10287().extractPlainText();
-            String NumeroOS = ra.fields().customfield_10284();
-            String NumeroSIPAC = ra.fields().customfield_10283();
-            // String osChave = ra.fields().description().extractOsChave();
-            // String sipac = ra.fields().description().extractSipac();
-            String tituloQUO = criaResumoVtigerQUO(NumeroSIPAC, NumeroOS);
+            String osChave = ra.fields().description().extractOsChave();
+            String sipac = ra.fields().description().extractSipac();
+            String tituloQUO = criaResumoVtigerQUO(sipac, osChave);
             String displayName = ra.fields().creator().displayName();
-            Log.info("Requisição: chave=" + raChave + " osChave=" + NumeroOS + " sipac=" + NumeroSIPAC + "Título QUO=" + tituloQUO + " Descricao=" + descricao +
-                    " DescricaoSIPAC=" + SIPACDescricao + " DescricaoOS=" + OSDescricao + " Justificativa=" + justificativaDescricao + " DisplayName=" + displayName
-            );
-            return new RequisicaoProjection(raChave, NumeroOS, NumeroSIPAC, tituloQUO, descricao, displayName, SIPACDescricao, OSDescricao, justificativaDescricao);
+            Log.info("Requisição: chave=" + raChave + " osChave=" + osChave + " sipac=" + sipac + "Título QUO=" + tituloQUO + " Descricao=" + descricao);
+            return new RequisicaoProjection(raChave, osChave, sipac, tituloQUO, descricao, displayName);
         } catch (IntegracaoException e) {
             Log.error("Erro de integração ao buscar dados da RA: " + raChave, e);
             notificarRejeicao(raChave, "Erro de integração ao buscar dados da RA: " + raChave);

@@ -28,7 +28,7 @@ public interface PackageExpert {
         Caso contrário, você deve rejeitar a solicitação, fornecendo uma justificativa clara e objetiva para a rejeição. 
         Lembre-se de que sua análise deve ser baseada exclusivamente nas informações contidas na descrição da OS e na solicitação de material, 
         sem considerar fatores externos ou suposições. Sua resposta deve ser clara, concisa e fundamentada nas informações fornecidas. 
-        ** SOMENTE Para PINTURA ** DEVE conter informação de metragem para VOCÊ poder fazer a conta se faz sentido a quantidade informada. A RESINA BRILHANTE pode ser utilizada para  impermeabilização de paredes e outros.
+        ** SOMENTE Para PINTURA ** DEVE conter informação de metragem para VOCÊ poder fazer a conta se faz sentido a quantidade informada.
         A resposta de aprovação deve seguir o padrão de retorno: 
         "Aprovado: [Justificativa para aprovação]", 
         enquanto a resposta de rejeição deve seguir o padrao: 
