@@ -18,6 +18,9 @@ public interface PackageExpert {
         1)  qtde=null, qtde_retirada=2 -> nesse caso a quantidade a ser considerada é a qtde_retirada
         2) qtde=2, qtde_retirada=2 -> nesse caso a quantidade a ser considerada é a qtde
         3) qtde=2, qtde_retirada=null
+        ** Na solicitação, vem alem de quantidade e o nome do material, a unidade de medida ! Essa é de extrema importância para voce entender a quantidade solicitada e se ela faz sentido para o serviço. FAÇA ESSA LEITURA SEMPRE.
+        ** PARA UNIDADE DE MEDIDA PÇ (PEÇA), DEVE ser considerado o tamanho da peça pelo nome.
+        ** EM ALGUNS CASOS, como rolo de fita alta fusão, a unidade de medida solicitada é em M (metros), mas no nome do produto tem 20M (20 metros). a saída do material é dada em metros mesmo! e nao no rolo de 20 metros. 
         **PARA SERVIÇOS COM CABOS ENVOLVIDOS NA REQUISIÇÃO OU NO SERVIÇO** o material ABRACADEIRA NYLON, pode ser utilizado! 
         ** O material Tampa PVC cinza condute 1 posto 3/4" e suas variantes, são tampas também para interruptores. Lembre-se de considerar as tampas! 
         VAMOS SEMPRE considerar a qtde quando ela nao for null, e caso seja, vamos considerar que a quantidade de materiais é a qtde_retirada
