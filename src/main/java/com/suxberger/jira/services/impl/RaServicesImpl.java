@@ -67,12 +67,12 @@ public class RaServicesImpl implements RaServices {
 
     private String gerarTextoParaIA(RequisicaoProjection dadosRequisicao) {
         return "Dados da requisição: " +
-                "Link OS MÃE: " + dadosRequisicao.descricao() + "\n" +
-                "Número SIPAC: " + dadosRequisicao.sipac() + "\n" +
-                "Descrição SIPAC: " + dadosRequisicao.SIPACDescricao() + "\n" +
-                "Número da OS: " + dadosRequisicao.chave() + "\n" +
-                "Descrição OS: " + dadosRequisicao.OSDescricao() + "\n" +
-                "Justificativa: " + dadosRequisicao.JustificativaDescricao() + "\n" +
+                "Link OS MÃE: " + dadosRequisicao.descricao() + ", " +
+                "Número SIPAC: " + dadosRequisicao.sipac() + ", " +
+                "Descrição SIPAC: " + dadosRequisicao.SIPACDescricao() + ", " +
+                "Número da OS: " + dadosRequisicao.chave() + ", " +
+                "Descrição OS: " + dadosRequisicao.OSDescricao() + ", " +
+                "Justificativa: " + dadosRequisicao.JustificativaDescricao() + ", " +
                 "Criador da requisição: " + dadosRequisicao.displayName();
     }
 
@@ -81,7 +81,7 @@ public class RaServicesImpl implements RaServices {
        String respostaLimpa = iaServices.limpezaResposta(iaResponse).toString();
         switch (respostaLimpa) {
             case "Aprovado":
-                return processarAprovacao(dadosRequisicao, gridData);
+                return processarAprovacao(dadosRequisicao, gridData, iaResponse);
             case "Rejeitado":
                 Log.info("Solicitação rejeitada pela IA. Notificar Gabriel pelo WhatsApp.");
                 notificarRejeicao(dadosRequisicao.chave(), iaResponse);
@@ -92,7 +92,7 @@ public class RaServicesImpl implements RaServices {
         }
     }
 
-    private String processarAprovacao(RequisicaoProjection dadosRequisicao, GridDataProjection gridData) {
+    private String processarAprovacao(RequisicaoProjection dadosRequisicao, GridDataProjection gridData, String iaResponse) {
         Log.info("Solicitação aprovada pela IA. Enviando aprovação para o Jira...");
         String approvalId = obterAprovacaoPendente(dadosRequisicao.chave());
         Log.info("Approval ID obtido do Jira: " + approvalId);
@@ -105,6 +105,7 @@ public class RaServicesImpl implements RaServices {
 
         String vtigerResponse = vtigerServices.criarCotacao(dadosRequisicao.summary(), dadosRequisicao.chave(), dadosRequisicao.displayName(), gridData);
         Log.info(vtigerResponse);
+        whatsappClient.sendMessage(dadosRequisicao.chave(), iaResponse);
         return "Solicitação aprovada e cotação criada no Vtiger: " + vtigerResponse;
     }
 
