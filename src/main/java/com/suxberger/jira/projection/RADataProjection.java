@@ -16,7 +16,7 @@ public record RADataProjection(
             DescriptionProjection description,
             String summary,
             CreatorProjection creator,
-            String customfield_10085, // Número da OS
+            String customfield_10284, // Número da OS
             String customfield_10283, // Número SIPAC
             OSDescription customfield_10286,
             SIPACDescription customfield_10285,
