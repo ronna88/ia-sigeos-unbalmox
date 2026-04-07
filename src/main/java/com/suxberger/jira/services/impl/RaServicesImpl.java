@@ -52,7 +52,9 @@ public class RaServicesImpl implements RaServices {
         try {
             RequisicaoProjection dadosRequisicao = buscarDadosRequisicao(raChave);
             GridDataProjection gridData = getGridData(dadosRequisicao.chave());
-            String iaResponse = iaServices.solicitarAprovacaoIA(gerarTextoParaIA(dadosRequisicao), gridData);
+            String textoIA = gerarTextoParaIA(dadosRequisicao);
+            Log.info(textoIA);
+            String iaResponse = iaServices.solicitarAprovacaoIA(textoIA, gridData);
             if (iaResponse == null || iaResponse.isEmpty()) {
                 Log.error("IA não retornou uma resposta para a RA: " + dadosRequisicao.chave());
                 return "Não foi possível receber retorno da IA";
@@ -64,7 +66,7 @@ public class RaServicesImpl implements RaServices {
     }
 
     private String gerarTextoParaIA(RequisicaoProjection dadosRequisicao) {
-        return "Resumo da requisição: " +
+        return "Dados da requisição: " +
                 "Link OS MÃE: " + dadosRequisicao.descricao() + "\n" +
                 "Número SIPAC: " + dadosRequisicao.sipac() + "\n" +
                 "Descrição SIPAC: " + dadosRequisicao.SIPACDescricao() + "\n" +
