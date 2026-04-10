@@ -142,6 +142,19 @@ public class RaServicesImpl implements RaServices {
             String sipac = ra.fields().description().extractSipac();
             String tituloQUO = criaResumoVtigerQUO(sipac, osChave);
             String displayName = ra.fields().creator().displayName();
+            if (sipac != null && !sipac.isEmpty() &&
+                    (!sipac.contains("NAO") ||
+                            !sipac.contains("nao") ||
+                            !sipac.contains("NÃO") ||
+                            !sipac.contains("não") ))  {
+                // SIPAC NAO é NULL e nao tem escrito NAO
+                // o sipac tem que existir no resumo da ra
+                if (!ra.fields().summary().contains(sipac)) {
+                    Log.info("SIPAC não presente no resumo da RA");
+                    notificarRejeicao(raChave, "SIPAC extraído da descrição não corresponde ao SIPAC presente no resumo da RA. Verifique a RA: " + raChave);
+                    throw new JiraException("SIPAC extraído da descrição não corresponde ao SIPAC presente no resumo da RA. Verifique a RA: " + raChave);
+                }
+            }
             Log.info("Requisição: chave=" + raChave + " osChave=" + osChave + " sipac=" + sipac + "Título QUO=" + tituloQUO + " Descricao=" + descricao);
             return new RequisicaoProjection(raChave, osChave, sipac, tituloQUO, descricao, displayName);
         } catch (IntegracaoException e) {
