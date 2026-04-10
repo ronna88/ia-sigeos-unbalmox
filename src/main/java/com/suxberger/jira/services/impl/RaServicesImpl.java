@@ -143,9 +143,9 @@ public class RaServicesImpl implements RaServices {
             String tituloQUO = criaResumoVtigerQUO(sipac, osChave);
             String displayName = ra.fields().creator().displayName();
             if (sipac != null && !sipac.isEmpty() &&
-                    (!sipac.contains("NAO") ||
-                            !sipac.contains("nao") ||
-                            !sipac.contains("NÃO") ||
+                    (!sipac.contains("NAO") &&
+                            !sipac.contains("nao") &&
+                            !sipac.contains("NÃO") &&
                             !sipac.contains("não") ))  {
                 // SIPAC NAO é NULL e nao tem escrito NAO
                 // o sipac tem que existir no resumo da ra
