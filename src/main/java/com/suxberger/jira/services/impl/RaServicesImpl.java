@@ -149,6 +149,8 @@ public class RaServicesImpl implements RaServices {
                             !sipac.contains("não") ))  {
                 // SIPAC NAO é NULL e nao tem escrito NAO
                 // o sipac tem que existir no resumo da ra
+                Log.info("SIPAC extraído da descrição: " + sipac);
+                Log.info("Resumo: " + ra.fields().summary());
                 if (!ra.fields().summary().contains(sipac)) {
                     Log.info("SIPAC não presente no resumo da RA");
                     notificarRejeicao(raChave, "SIPAC extraído da descrição não corresponde ao SIPAC presente no resumo da RA. Verifique a RA: " + raChave);
