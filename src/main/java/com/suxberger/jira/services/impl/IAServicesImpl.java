@@ -17,8 +17,8 @@ public class IAServicesImpl implements IAServices {
     public String solicitarAprovacaoIA(String descricao, Object gridData) {
         String approvalRequest =
                 String.format("Solicitação de aprovação para a Requisição de materiais. " +
-                        "Considere as descrições SIPAC e a Descrição da OS: %s" +
-                        " para poder avaliar a solicitação. Ambas as descrições são embasamento para aprovação ou não dos materiais. " +
+                        "Considere as descrições SIPAC e a Descrição da OS e a Desciçao Justificativa: %s" +
+                        " para poder avaliar a solicitação. TODAS as descrições SÃO embasamento para aprovação ou não dos materiais. " +
                         "Materiais solicitados: %s", descricao, gridData);
 
         Log.debug("Approval Request: " + approvalRequest);
