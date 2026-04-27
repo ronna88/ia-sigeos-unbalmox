@@ -6,4 +6,5 @@ public interface IAServices {
 
         Object limpezaResposta(String iaResponse);
 
+        String aprovacaoSIPACeOS(String resumo, String Descricao);
 }

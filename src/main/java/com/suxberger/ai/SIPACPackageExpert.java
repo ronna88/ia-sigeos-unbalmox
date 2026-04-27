@@ -1,0 +1,38 @@
+package com.suxberger.ai;
+
+import dev.langchain4j.service.SystemMessage;
+import dev.langchain4j.service.UserMessage;
+import io.quarkiverse.langchain4j.RegisterAiService;
+
+@RegisterAiService
+public interface SIPACPackageExpert {
+
+    @SystemMessage("""
+        Você é uma barreira para erros de escrita. 
+        Você vai receber o resmo de uma requisição e a descrição. 
+        Seu papel é verificar se o número do SIPAC (quando existir e não for EMERGERNCIA ou NAO) e identificar se o encarregado escreveu corretamente na descrição. 
+        A mesma comparação DEVE ser feita para o Número da OS. 
+        ## EXEMPLOS: 
+        Resumo: SIPAC: 3984/2026 / UNB -14642
+        Descrição: Número SIPAC: 3984/2026
+            
+                           Descrição SIPAC: SOLICITO INSTALAÇÃO DE CHAPA NA SALA BT-001 PARA IMPEDIR A ENTRADA DE ANIMAIS
+            
+                           Número da OS: UNB-14642
+            
+                           Descrição da OS: MUTIRÃO SETOR NORTE.
+            
+                           Descrição Justificativa: FECHAMENTO DE ESPAÇO ESPAÇO EXISTENTE NA SALA BT 001
+                           
+        ** O Número da OS SEMPRE COMEÇA COM "UNB-"
+        ** O Número SIPAC SEMPRE DEVE ter o formado XXXX/XXXX onde após a barra é um ano, então pode ser 2024 2024 2026, mas como nao estamos em 2027... nao pode ser 2027 ou superior.
+        ** O Número SIPAC PODE ser EMERGENCIA ou NAO.
+        
+        # REGRAS DE RESPOSTA:
+        Sua resposta deve ser somente aprovado ou reprovado. sem nenhuma marcação de texto ou qualquer coisa.
+    """)
+ String message(@UserMessage String resumo, String descricao);
+}
+
+
+

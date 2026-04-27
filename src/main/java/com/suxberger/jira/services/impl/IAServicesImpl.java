@@ -1,6 +1,7 @@
 package com.suxberger.jira.services.impl;
 
 import com.suxberger.ai.ApprovalAgent;
+import com.suxberger.ai.SIPACPackageExpert;
 import com.suxberger.jira.services.IAServices;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -8,9 +9,11 @@ import jakarta.enterprise.context.ApplicationScoped;
 @ApplicationScoped
 public class IAServicesImpl implements IAServices {
     private final ApprovalAgent approvalAgent;
+    private final SIPACPackageExpert sipacPackageExpert;
 
-    public IAServicesImpl(ApprovalAgent approvalAgent) {
+    public IAServicesImpl(ApprovalAgent approvalAgent,  SIPACPackageExpert sipacPackageExpert) {
         this.approvalAgent = approvalAgent;
+        this.sipacPackageExpert = sipacPackageExpert;
     }
 
     @Override
@@ -23,6 +26,11 @@ public class IAServicesImpl implements IAServices {
 
         Log.debug("Approval Request: " + approvalRequest);
                 return approvalAgent.ask(approvalRequest);
+    }
+
+    @Override
+    public String aprovacaoSIPACeOS(String resumo, String Descricao) {
+        return sipacPackageExpert.message(resumo, Descricao);
     }
 
     @Override

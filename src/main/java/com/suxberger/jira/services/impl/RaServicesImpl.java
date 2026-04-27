@@ -52,6 +52,12 @@ public class RaServicesImpl implements RaServices {
         }
         try {
             RequisicaoProjection dadosRequisicao = buscarDadosRequisicao(raChave);
+            String aprovacaoInicial = iaServices.aprovacaoSIPACeOS(dadosRequisicao.summary(), dadosRequisicao.descricao());
+            if (aprovacaoInicial == null || aprovacaoInicial.toLowerCase().equals("reprovado")) {
+                notificarRejeicao(dadosRequisicao.chave(), "Solicitação rejeitada pela IA na avaliação inicial. Notificar Gabriel pelo WhatsApp.");
+                Log.error("Solicitação rejeitada pela IA na avaliação inicial para RA: " + dadosRequisicao.chave());
+                return "Solicitação rejeitada pela IA na avaliação inicial.";
+            }
             GridDataProjection gridData = getGridData(dadosRequisicao.chave());
             String iaResponse = iaServices.solicitarAprovacaoIA(dadosRequisicao.descricao(), gridData);
             if (iaResponse == null || iaResponse.isEmpty()) {
