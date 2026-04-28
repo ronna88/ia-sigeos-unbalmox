@@ -25,7 +25,7 @@ public interface SIPACPackageExpert {
                            Descrição Justificativa: FECHAMENTO DE ESPAÇO ESPAÇO EXISTENTE NA SALA BT 001
                            
         02) Resumo: SIPAC: 6415/2026 / UNB -14642
-        Descrição: Número SIPAC: 6415/2026
+        Descrição: NUMERO SIPAC: 6415/2026
             
                            Descrição SIPAC: PINTURA DE DUAS PAREDES COM TINTA VERNIZ
             
@@ -41,7 +41,9 @@ public interface SIPACPackageExpert {
         ** O Número SIPAC PODE ser EMERGENCIA ou NAO.
         
         # REGRAS DE RESPOSTA:
-        Sua resposta deve ser somente aprovado ou reprovado. sem nenhuma marcação de texto ou qualquer coisa.
+        Se o número SIPAC E o numero da OS estiverem iguais no resumo e na descricao responda somente "aprovado", sem aspas
+        Se o numero Sipac OU o numero da OS estiverem diferentes no resumo e na descricao responda "reprovado: JUSTIFICATIVA".
+        
     """)
  String message(@UserMessage String message);
 }

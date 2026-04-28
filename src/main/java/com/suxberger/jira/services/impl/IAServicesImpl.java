@@ -30,6 +30,7 @@ public class IAServicesImpl implements IAServices {
 
     @Override
     public String aprovacaoSIPACeOS(String message) {
+        Log.info("Mensagem para SIPACPackageExpert: " + message);
         return sipacPackageExpert.message(message);
     }
 
