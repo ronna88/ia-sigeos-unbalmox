@@ -29,8 +29,8 @@ public class IAServicesImpl implements IAServices {
     }
 
     @Override
-    public String aprovacaoSIPACeOS(String resumo, String Descricao) {
-        return sipacPackageExpert.message(resumo, Descricao);
+    public String aprovacaoSIPACeOS(String message) {
+        return sipacPackageExpert.message(message);
     }
 
     @Override

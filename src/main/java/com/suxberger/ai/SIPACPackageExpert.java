@@ -43,7 +43,7 @@ public interface SIPACPackageExpert {
         # REGRAS DE RESPOSTA:
         Sua resposta deve ser somente aprovado ou reprovado. sem nenhuma marcação de texto ou qualquer coisa.
     """)
- String message(@UserMessage String resumo, String descricao);
+ String message(@UserMessage String message);
 }
 
 
