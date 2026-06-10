@@ -104,6 +104,15 @@ public class VtigerClient {
     public String criarCotacao(String subject, String raChave, String displayName, GridDataProjection gridData) {
         LoginResult loginResult = login();
 
+        // Idempotência persistente: se já existe cotação para esta RA, não cria de novo.
+        // Cobre redelivery fora da janela do guard em memória e reprocessamento espaçado (re-aprovação no Jira).
+        String cotacaoExistente = buscarCotacaoExistente(loginResult.sessionName(), raChave);
+        if (cotacaoExistente != null) {
+            Log.warn("Cotação já existe para a RA " + raChave + " (" + cotacaoExistente
+                    + "). Criação ignorada (idempotência).");
+            return "Cotação já existe para a RA " + raChave + ": " + cotacaoExistente;
+        }
+
         Map<String, Object> quoteData = new LinkedHashMap<>();
         quoteData.put("subject", subject);
         quoteData.put("quotestage", "Created");
@@ -170,7 +179,11 @@ public class VtigerClient {
 
             JsonNode json = objectMapper.readTree(response.body());
             if (json.get("success").asBoolean()) {
-               return "Cotação criada com sucesso.";
+               JsonNode result = json.get("result");
+               String quoteNo = result.path("quote_no").asText("?");
+               String quoteId = result.path("id").asText("?");
+               Log.info("Cotação criada no Vtiger para RA " + raChave + " — QUO=" + quoteNo + " id=" + quoteId);
+               return "Cotação criada com sucesso. QUO=" + quoteNo + " id=" + quoteId;
             }
             throw new VtigerException("Falha ao criar cotação no Vtiger: " + response.body());
            //  throw new VtigerException("Falha ao criar cotação no Vtiger: ");
@@ -181,6 +194,43 @@ public class VtigerClient {
         }
 
         catch (IOException e) {
+            throw new VtigerException("Falha de comunicação com o Vtiger", e);
+        }
+    }
+
+    /**
+     * Consulta o Vtiger por uma cotação já existente para a RA (description = raChave).
+     * Retorna uma descrição "QUO=... id=..." da primeira cotação encontrada, ou null se não houver.
+     */
+    private String buscarCotacaoExistente(String sessionName, String raChave) {
+        String query = "select id, quote_no from Quotes where description='"
+                + raChave.replace("'", "''") + "';";
+        String url = getWebserviceUrl() + "?operation=query&sessionName="
+                + encode(sessionName) + "&query=" + encode(query);
+
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(url))
+                .GET()
+                .build();
+
+        try {
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+
+            JsonNode json = objectMapper.readTree(response.body());
+            if (json.get("success").asBoolean()) {
+                JsonNode result = json.get("result");
+                if (result != null && result.size() > 0) {
+                    JsonNode primeira = result.get(0);
+                    return "QUO=" + primeira.path("quote_no").asText("?")
+                            + " id=" + primeira.path("id").asText("?");
+                }
+                return null;
+            }
+            throw new VtigerException("Falha ao consultar cotações existentes no Vtiger: " + response.body());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new VtigerException("Requisição ao Vtiger interrompida", e);
+        } catch (IOException e) {
             throw new VtigerException("Falha de comunicação com o Vtiger", e);
         }
     }
