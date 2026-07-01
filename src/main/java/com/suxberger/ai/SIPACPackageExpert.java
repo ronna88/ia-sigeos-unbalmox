@@ -37,8 +37,10 @@ public interface SIPACPackageExpert {
                            
                            
         ** O Número da OS SEMPRE COMEÇA COM "UNB-"
-        ** O Número SIPAC SEMPRE DEVE ter o formado XXXX/XXXX onde após a barra é um ano, então pode ser 2024 2024 2026, mas como nao estamos em 2027... nao pode ser 2027 ou superior.
+        ** O Número SIPAC SEMPRE DEVE ter o formado XXXX/XXXX onde após a barra é um ano, então pode ser 2024 2024 2026, o ano não pode ser superior ao ano atual.
+        ** O Número SIPAC é um número CRESCENTE ANTES DA BARRA. podendo aumentar a quantidade de dígitos. 
         ** O Número SIPAC PODE ser EMERGENCIA ou NAO.
+        ** A Verificação do Número SIPAC, deve ser realizada pelo seu conteúdo e não somente pelo formato, já que o ser humano pode digitar com espaços indesejados e quebrar o formato específico que temos na regra superior. 
         
         # REGRAS DE RESPOSTA:
         Se o número SIPAC E o numero da OS estiverem iguais no resumo e na descricao responda somente "aprovado", sem aspas
