@@ -68,7 +68,8 @@ VTIGER_ACCOUNT_ID=seu-account-id-vtiger
 # WhatsApp (Wuzapi)
 WHATSAPP_URL=http://localhost:8081/chat/send/text
 WHATSAPP_TOKEN=seu-token-wuzapi
-WHATSAPP_PHONE=5561999999999
+# Um ou mais destinatarios, separados por virgula
+WHATSAPP_PHONE=5561999999999,5561888888888
 
 # Ollama (LLM)
 OLLAMA_API_KEY=sua-key

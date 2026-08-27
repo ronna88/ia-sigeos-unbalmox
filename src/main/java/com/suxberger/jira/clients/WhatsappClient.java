@@ -10,7 +10,10 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 @ApplicationScoped
@@ -23,18 +26,39 @@ public class WhatsappClient {
     String whatsappToken;
 
     @ConfigProperty(name = "whatsapp.phone")
-    String whatsappPhoneNumber;
+    List<String> whatsappPhoneNumbers;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
+
+    private final HttpClient httpClient = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(10))
+            .build();
 
     public void sendMessage(String raChave, String message) {
 
         String refusalMessage = "\uD83D\uDD34 \uD83D\uDD34 \uD83D\uDD34\n" +
                 "A solicitação de " + raChave + " foi recusada.\nMotivo: " + message;
 
+        List<String> falhas = new ArrayList<>();
+
+        for (String phoneNumber : whatsappPhoneNumbers) {
+            String phone = phoneNumber.trim();
+            try {
+                enviarPara(phone, refusalMessage);
+            } catch (WhatsappException e) {
+                falhas.add(phone + " (" + e.getMessage() + ")");
+            }
+        }
+
+        if (!falhas.isEmpty()) {
+            throw new WhatsappException("Falha ao notificar via WhatsApp: " + String.join("; ", falhas));
+        }
+    }
+
+    private void enviarPara(String phone, String refusalMessage) {
         try {
             Map<String, String> payload = new LinkedHashMap<>();
-            payload.put("phone", whatsappPhoneNumber);
+            payload.put("phone", phone);
             payload.put("body", refusalMessage);
             String body = objectMapper.writeValueAsString(payload);
 
@@ -42,10 +66,11 @@ public class WhatsappClient {
                     .uri(URI.create(whatsappUrl))
                     .header("Content-Type", "application/json")
                     .header("token", whatsappToken)
+                    .timeout(Duration.ofSeconds(30))
                     .POST(HttpRequest.BodyPublishers.ofString(body))
                     .build();
 
-            HttpResponse<String> response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() != 200) {
                 throw new WhatsappException("Erro ao enviar mensagem via WhatsApp. Status: " + response.statusCode());
             }
