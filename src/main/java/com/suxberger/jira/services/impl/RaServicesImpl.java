@@ -133,6 +133,12 @@ public class RaServicesImpl implements RaServices {
         try {
             GridDataProjection gridData = objectMapper.readValue(responseGrid, GridDataProjection.class);
             Log.info("Grid parsed - rows: " + gridData.rows().size());
+            gridData.rows().forEach(row -> {
+                if (row.columns().desc() == null) {
+                    notificarRejeicao(raChave, "Grid de materiais inválido. Existe uma linha a mais em branco!");
+                    throw new JiraException("Grid de materiais inválido!");
+                }
+            });
             return gridData;
         } catch (JsonProcessingException e) {
             notificarRejeicao(raChave, "Erro ao processar dados do Grid para a RA: " + raChave);
