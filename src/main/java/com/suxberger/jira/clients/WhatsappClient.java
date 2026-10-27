@@ -39,12 +39,21 @@ public class WhatsappClient {
         String refusalMessage = "\uD83D\uDD34 \uD83D\uDD34 \uD83D\uDD34\n" +
                 "A solicitação de " + raChave + " foi recusada.\nMotivo: " + message;
 
+        enviarParaTodos(refusalMessage);
+    }
+
+    /** Aviso operacional (a solicitação não foi recusada), ex.: falha na integração com o almoxarifado. */
+    public void sendAlert(String raChave, String message) {
+        enviarParaTodos("\u26A0\uFE0F \u26A0\uFE0F \u26A0\uFE0F\n" + raChave + "\n" + message);
+    }
+
+    private void enviarParaTodos(String texto) {
         List<String> falhas = new ArrayList<>();
 
         for (String phoneNumber : whatsappPhoneNumbers) {
             String phone = phoneNumber.trim();
             try {
-                enviarPara(phone, refusalMessage);
+                enviarPara(phone, texto);
             } catch (WhatsappException e) {
                 falhas.add(phone + " (" + e.getMessage() + ")");
             }

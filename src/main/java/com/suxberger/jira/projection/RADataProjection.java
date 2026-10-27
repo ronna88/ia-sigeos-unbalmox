@@ -15,12 +15,26 @@ public record RADataProjection(
     public record FieldsProjection(
             DescriptionProjection description,
             String summary,
-            CreatorProjection creator
+            CreatorProjection creator,
+            ReporterProjection reporter
     ) {
+        /** E-mail do solicitante: o reporter do Jira, com o creator como reserva. Null se nenhum tiver e-mail. */
+        public String emailSolicitante() {
+            if (reporter != null && reporter.emailAddress() != null && !reporter.emailAddress().isBlank()) {
+                return reporter.emailAddress().trim();
+            }
+            if (creator != null && creator.emailAddress() != null && !creator.emailAddress().isBlank()) {
+                return creator.emailAddress().trim();
+            }
+            return null;
+        }
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record CreatorProjection(String displayName){}
+    public record CreatorProjection(String displayName, String emailAddress){}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record ReporterProjection(String displayName, String emailAddress){}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record DescriptionProjection(@JsonProperty("content")

@@ -13,11 +13,13 @@ import com.suxberger.jira.projection.ApprovalStatusProjection;
 import com.suxberger.jira.projection.GridDataProjection;
 import com.suxberger.jira.projection.RADataProjection;
 import com.suxberger.jira.projection.RequisicaoProjection;
+import com.suxberger.jira.services.AlmoxAppServices;
 import com.suxberger.jira.services.IAServices;
 import com.suxberger.jira.services.RaServices;
 import com.suxberger.jira.services.VtigerServices;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -33,15 +35,21 @@ public class RaServicesImpl implements RaServices {
     private final GridClient gridClient;
     private final VtigerServices vtigerServices;
     private final WhatsappClient whatsappClient;
+    private final AlmoxAppServices almoxAppServices;
+    private final boolean vtigerHabilitado;
 
     public RaServicesImpl(JiraClient jiraClient, ObjectMapper objectMapper,
-                          GridClient gridClient, IAServices iaServices, VtigerServices vtigerServices, WhatsappClient whatsappClient) {
+                          GridClient gridClient, IAServices iaServices, VtigerServices vtigerServices, WhatsappClient whatsappClient,
+                          AlmoxAppServices almoxAppServices,
+                          @ConfigProperty(name = "vtiger.enabled", defaultValue = "true") boolean vtigerHabilitado) {
         this.jiraClient = jiraClient;
         this.objectMapper = objectMapper;
         this.iaServices = iaServices;
         this.gridClient = gridClient;
         this.vtigerServices = vtigerServices;
         this.whatsappClient = whatsappClient;
+        this.almoxAppServices = almoxAppServices;
+        this.vtigerHabilitado = vtigerHabilitado;
     }
 
     @Override
@@ -98,6 +106,18 @@ public class RaServicesImpl implements RaServices {
         String approveResponse = jiraClient.approveRequest(dadosRequisicao.chave(), approvalId);
         Log.info(approveResponse);
 
+        String vtigerResponse = criarCotacaoNoVtiger(dadosRequisicao, gridData);
+
+        almoxAppServices.enviarEmParalelo(dadosRequisicao, gridData);
+        return vtigerResponse;
+    }
+
+    // Com vtiger.enabled=false a cotação não é criada; o restante do fluxo (Jira e Trakis) segue normalmente.
+    private String criarCotacaoNoVtiger(RequisicaoProjection dadosRequisicao, GridDataProjection gridData) {
+        if (!vtigerHabilitado) {
+            Log.info("Vtiger desligado (VTIGER_ENABLED=false), cotação não criada para " + dadosRequisicao.chave());
+            return "Solicitação aprovada; Vtiger desligado, cotação não criada para " + dadosRequisicao.chave();
+        }
         String vtigerResponse = vtigerServices.criarCotacao(dadosRequisicao.summary(), dadosRequisicao.chave(), dadosRequisicao.displayName(), gridData);
         Log.info(vtigerResponse);
         return "Solicitação aprovada e cotação criada no Vtiger: " + vtigerResponse;
@@ -171,7 +191,8 @@ public class RaServicesImpl implements RaServices {
                 }
             }
             Log.info("Requisição: chave=" + raChave + " osChave=" + osChave + " sipac=" + sipac + "Título QUO=" + tituloQUO + " Descricao=" + descricao);
-            return new RequisicaoProjection(raChave, osChave, sipac, tituloQUO, descricao, displayName);
+            String requesterEmail = ra.fields().emailSolicitante();
+            return new RequisicaoProjection(raChave, osChave, sipac, tituloQUO, descricao, displayName, requesterEmail);
         } catch (IntegracaoException e) {
             Log.error("Erro de integração ao buscar dados da RA: " + raChave, e);
             notificarRejeicao(raChave, "Erro de integração ao buscar dados da RA: " + raChave);
