@@ -43,7 +43,8 @@ public class VtigerServicesImpl implements VtigerServices {
         }
         try {
             RequisicaoProjection requisicaoProjection = raServices.buscarDadosRequisicao(raChave);
-            GridDataProjection gridDataProjection = raServices.getGridData(raChave);
+            // Mesmo material em mais de uma linha do grid vale a soma, igual ao webhook.
+            GridDataProjection gridDataProjection = GridUtil.somarRepetidos(raServices.getGridData(raChave), raChave);
             return vtigerClient.criarCotacao(requisicaoProjection.summary(), raChave, requisicaoProjection.displayName(), gridDataProjection);
         } finally {
             emProcessamento.remove(raChave);
