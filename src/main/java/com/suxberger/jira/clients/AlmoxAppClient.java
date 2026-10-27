@@ -32,19 +32,23 @@ public class AlmoxAppClient {
 
     private static final int MAX_CASAS_DECIMAIS = 3;
 
-    @ConfigProperty(name = "almox.url")
-    Optional<String> almoxUrl = Optional.empty();
+    private static final int MAX_CORPO_NO_LOG = 200;
 
-    @ConfigProperty(name = "almox.token")
-    Optional<String> almoxToken = Optional.empty();
-
-    Duration timeout = Duration.ofSeconds(10);
-
-    private final HttpClient httpClient = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(10))
-            .build();
+    private final Optional<String> almoxUrl;
+    private final Optional<String> almoxToken;
+    private final Duration timeout;
+    private final HttpClient httpClient;
     private final ObjectMapper objectMapper = new ObjectMapper()
             .enable(JsonGenerator.Feature.WRITE_BIGDECIMAL_AS_PLAIN);
+
+    public AlmoxAppClient(@ConfigProperty(name = "almox.url") Optional<String> almoxUrl,
+                          @ConfigProperty(name = "almox.token") Optional<String> almoxToken,
+                          @ConfigProperty(name = "almox.timeout-seconds", defaultValue = "5") long timeoutSegundos) {
+        this.almoxUrl = almoxUrl;
+        this.almoxToken = almoxToken;
+        this.timeout = Duration.ofSeconds(timeoutSegundos);
+        this.httpClient = HttpClient.newBuilder().connectTimeout(timeout).build();
+    }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record RequisicaoPayload(String numeroOs, String sipac, boolean autoApprove, String externalRef,
@@ -78,7 +82,9 @@ public class AlmoxAppClient {
             Thread.currentThread().interrupt();
             throw new AlmoxException(Tipo.INDISPONIVEL, "Requisição ao Trakis interrompida", e);
         } catch (IOException e) {
-            throw new AlmoxException(Tipo.INDISPONIVEL, "Falha de comunicação com o Trakis: " + e, e);
+            // Sem a causa: a mensagem do IOException pode conter host/URL.
+            throw new AlmoxException(Tipo.INDISPONIVEL,
+                    "Falha de comunicação com o Trakis (" + e.getClass().getSimpleName() + ")");
         }
     }
 
@@ -96,22 +102,32 @@ public class AlmoxAppClient {
     private AlmoxResultado lerResultado(String body, boolean duplicadaPeloStatus) {
         try {
             JsonNode json = objectMapper.readTree(body);
+            if (json == null || !json.isObject()) {
+                return resultadoSemCorpo(body, duplicadaPeloStatus);
+            }
             boolean duplicada = duplicadaPeloStatus || json.path("duplicate").asBoolean(false);
             Boolean itensConferem = json.hasNonNull("itemsMatch") ? json.get("itemsMatch").asBoolean() : null;
             return new AlmoxResultado(json.path("id").asText(null), json.path("status").asText(null),
                     duplicada, itensConferem);
         } catch (JsonProcessingException e) {
-            throw new AlmoxException(Tipo.RESPOSTA_INESPERADA, "Resposta do Trakis não é um JSON válido: " + body, e);
+            return resultadoSemCorpo(body, duplicadaPeloStatus);
         }
+    }
+
+    // O Trakis aceitou (2xx); um corpo ilegível não deve virar erro nem provocar nova tentativa.
+    private AlmoxResultado resultadoSemCorpo(String body, boolean duplicada) {
+        Log.warn("Trakis respondeu 2xx com corpo que não é um JSON de objeto; tratando como sucesso. Corpo: "
+                + truncar(body));
+        return new AlmoxResultado(null, null, duplicada, null);
     }
 
     private AlmoxException erroDaResposta(int status, String body) {
         String codigo = lerCampo(body, "code");
         String mensagem = "Trakis respondeu " + status + (codigo.isEmpty() ? "" : " (" + codigo + ")")
-                + ": " + lerCampo(body, "error");
+                + ": " + truncar(lerCampo(body, "error"));
         Tipo tipo = switch (status) {
             case 422 -> tipoDoCodigo422(codigo);
-            case 409 -> Tipo.ESTOQUE_INSUFICIENTE;
+            case 409 -> "insufficient_stock".equals(codigo) ? Tipo.ESTOQUE_INSUFICIENTE : Tipo.RESPOSTA_INESPERADA;
             case 401, 403 -> Tipo.NAO_AUTORIZADO;
             case 429 -> Tipo.LIMITE_REQUISICOES;
             default -> status >= 500 ? Tipo.INDISPONIVEL : Tipo.RESPOSTA_INESPERADA;
@@ -127,11 +143,18 @@ public class AlmoxAppClient {
         };
     }
 
+    private String truncar(String texto) {
+        if (texto == null) {
+            return "";
+        }
+        return texto.length() <= MAX_CORPO_NO_LOG ? texto : texto.substring(0, MAX_CORPO_NO_LOG) + "...";
+    }
+
     private String lerCampo(String body, String campo) {
         try {
             return objectMapper.readTree(body).path(campo).asText("");
         } catch (IOException | RuntimeException e) {
-            return campo.equals("error") ? String.valueOf(body) : "";
+            return campo.equals("error") ? truncar(body) : "";
         }
     }
 
@@ -159,6 +182,10 @@ public class AlmoxAppClient {
         for (GridDataProjection.RowsProjection row : gridData.rows()) {
             var colunas = row.columns();
             String produtoId = produtoId(colunas);
+            if (quantidadePorProduto.containsKey(produtoId)) {
+                Log.warn("Produto repetido no grid: " + produtoId + ". Quantidades somadas no Trakis "
+                        + "(o Vtiger usa só a primeira linha).");
+            }
             quantidadePorProduto.merge(produtoId, quantidadeDaLinha(colunas, produtoId), BigDecimal::add);
         }
         if (quantidadePorProduto.isEmpty()) {
@@ -170,9 +197,10 @@ public class AlmoxAppClient {
     }
 
     private String produtoId(GridDataProjection.RowsProjection.ColumnsProjection colunas) {
-        String id = colunas.desc() != null ? colunas.desc().productid() : null;
+        // Igual ao VtigerClient: id_vtiger (= externalId no Trakis); productid é o reserva.
+        String id = colunas.id_vtiger();
         if (id == null || id.isBlank()) {
-            id = colunas.id_vtiger();
+            id = colunas.desc() != null ? colunas.desc().productid() : null;
         }
         if (id == null || id.isBlank()) {
             throw new AlmoxException(Tipo.PAYLOAD_INVALIDO, "Linha do grid sem ID de produto");

@@ -72,6 +72,10 @@ ALMOX_ENABLED=false
 # Use o nome do container da UnB na rede compartilhada, nunca http://almox-app:3000
 ALMOX_URL=http://unb-almox-app-1:3000/api/v1
 ALMOX_TOKEN=token-do-perfil-API_IA
+# Timeout (s) das chamadas ao Trakis (padrao 5)
+ALMOX_TIMEOUT_SECONDS=5
+# Chave do header X-Reprocess-Key da rota POST /almox?chave=RA-xxx. Vazia = rota desligada (403)
+ALMOX_REPROCESS_KEY=gere-uma-chave-longa-e-aleatoria
 
 # WhatsApp (Wuzapi)
 WHATSAPP_URL=http://localhost:8081/chat/send/text

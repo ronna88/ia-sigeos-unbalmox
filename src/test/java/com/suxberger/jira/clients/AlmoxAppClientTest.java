@@ -18,7 +18,6 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
@@ -60,9 +59,15 @@ class AlmoxAppClientTest {
             }
         });
         servidor.start();
-        client = new AlmoxAppClient();
-        client.almoxUrl = Optional.of("http://127.0.0.1:" + servidor.getAddress().getPort() + "/api/v1");
-        client.almoxToken = Optional.of("segredo");
+        client = clientComTimeout(5);
+    }
+
+    private AlmoxAppClient clientComTimeout(long segundos) {
+        return new AlmoxAppClient(Optional.of(urlBase()), Optional.of("segredo"), segundos);
+    }
+
+    private String urlBase() {
+        return "http://127.0.0.1:" + servidor.getAddress().getPort() + "/api/v1";
     }
 
     @AfterEach
@@ -185,8 +190,8 @@ class AlmoxAppClientTest {
 
     @Test
     void timeoutViraIndisponivel() {
-        client.timeout = Duration.ofMillis(200);
-        atrasoMs = 1500;
+        client = clientComTimeout(1);
+        atrasoMs = 2500;
         statusResposta = 201;
         corpoResposta = "{}";
 
@@ -204,9 +209,78 @@ class AlmoxAppClientTest {
     }
 
     @Test
-    void semConfiguracaoFalhaComConfiguracaoAusente() {
-        client.almoxUrl = Optional.empty();
+    void configuracaoVaziaOuEmBrancoFalhaComConfiguracaoAusente() {
+        GridDataProjection g = grid(linha("10", "1", null));
+        var combinacoes = List.of(
+                new AlmoxAppClient(Optional.empty(), Optional.of("t"), 5),
+                new AlmoxAppClient(Optional.of(""), Optional.of("t"), 5),
+                new AlmoxAppClient(Optional.of(" "), Optional.of("t"), 5),
+                new AlmoxAppClient(Optional.of(urlBase()), Optional.empty(), 5),
+                new AlmoxAppClient(Optional.of(urlBase()), Optional.of(""), 5),
+                new AlmoxAppClient(Optional.of(urlBase()), Optional.of("  "), 5));
+        for (AlmoxAppClient c : combinacoes) {
+            var e = assertThrows(AlmoxException.class, () -> c.criarRequisicao(ra("1"), g));
+            assertEquals(Tipo.CONFIGURACAO_AUSENTE, e.getTipo());
+        }
+        assertNull(corpoRecebido.get());
+    }
 
-        assertEquals(Tipo.CONFIGURACAO_AUSENTE, falha(grid(linha("10", "1", null))).getTipo());
+    @Test
+    void outro409NaoEEstoqueInsuficiente() {
+        statusResposta = 409;
+        corpoResposta = "{\"error\":\"conflito\",\"code\":\"outra_coisa\"}";
+
+        assertEquals(Tipo.RESPOSTA_INESPERADA, falha(grid(linha("10", "1", null))).getTipo());
+    }
+
+    @Test
+    void sucesso2xxComCorpoNaoJsonNaoEErro() {
+        statusResposta = 201;
+        corpoResposta = "<html>ok</html>";
+
+        AlmoxResultado r = client.criarRequisicao(ra("1"), grid(linha("10", "1", null)));
+
+        assertNull(r.id());
+        assertFalse(r.duplicada());
+    }
+
+    @Test
+    void mensagemDeErroTruncaCorpoLongoEnaoVazaUrl() {
+        statusResposta = 500;
+        corpoResposta = "x".repeat(5000);
+
+        AlmoxException e = falha(grid(linha("10", "1", null)));
+
+        assertTrue(e.getMessage().length() < 300, "mensagem longa demais: " + e.getMessage().length());
+        assertFalse(e.getMessage().contains("127.0.0.1"));
+    }
+
+    @Test
+    void falhaDeConexaoNaoIncluiHostNaMensagem() {
+        servidor.stop(0);
+
+        AlmoxException e = falha(grid(linha("10", "1", null)));
+
+        assertEquals(Tipo.INDISPONIVEL, e.getTipo());
+        assertFalse(e.getMessage().contains("127.0.0.1"));
+        assertNull(e.getCause());
+    }
+
+    @Test
+    void prefereIdVtigerEDepoisProductidESomaRepetidos() throws Exception {
+        statusResposta = 201;
+        corpoResposta = "{\"id\":\"a\"}";
+        var comIdVtiger = new RowsProjection(new ColumnsProjection(new DescProjection("x", "TRAKIS-1"), "1", null,
+                null, null, "VT-9"));
+        var repetida = new RowsProjection(new ColumnsProjection(new DescProjection("x", "OUTRO"), "2", null,
+                null, null, "VT-9"));
+
+        client.criarRequisicao(ra("1"), grid(comIdVtiger, repetida, linha("55", "1", null)));
+
+        JsonNode itens = new ObjectMapper().readTree(corpoRecebido.get()).get("items");
+        assertEquals(2, itens.size());
+        assertEquals("VT-9", itens.get(0).get("externalProductId").asText());
+        assertEquals(3, itens.get(0).get("quantity").asInt());
+        assertEquals("55", itens.get(1).get("externalProductId").asText());
     }
 }

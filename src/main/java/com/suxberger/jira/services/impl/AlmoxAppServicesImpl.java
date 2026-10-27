@@ -11,6 +11,7 @@ import com.suxberger.jira.services.RaServices;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.eclipse.microprofile.context.ManagedExecutor;
 
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -23,14 +24,16 @@ public class AlmoxAppServicesImpl implements AlmoxAppServices {
     private final AlmoxAppClient almoxAppClient;
     private final RaServices raServices;
     private final WhatsappClient whatsappClient;
+    private final ManagedExecutor executor;
     private final boolean habilitado;
 
     public AlmoxAppServicesImpl(AlmoxAppClient almoxAppClient, RaServices raServices,
-                                WhatsappClient whatsappClient,
+                                WhatsappClient whatsappClient, ManagedExecutor executor,
                                 @ConfigProperty(name = "almox.enabled", defaultValue = "false") boolean habilitado) {
         this.almoxAppClient = almoxAppClient;
         this.raServices = raServices;
         this.whatsappClient = whatsappClient;
+        this.executor = executor;
         this.habilitado = habilitado;
     }
 
@@ -40,6 +43,15 @@ public class AlmoxAppServicesImpl implements AlmoxAppServices {
             Log.debug("Integração com o Trakis desligada (almox.enabled=false). RA " + requisicao.chave() + " não enviada.");
             return;
         }
+        try {
+            executor.execute(() -> processarSemPropagar(requisicao, gridData));
+        } catch (Exception e) {
+            Log.error("Não foi possível despachar o envio ao Trakis da RA " + requisicao.chave(), e);
+        }
+    }
+
+    // Roda fora da thread do webhook: nada aqui pode escapar nem atrasar a resposta.
+    private void processarSemPropagar(RequisicaoProjection requisicao, GridDataProjection gridData) {
         try {
             if (semEmailDoSolicitante(requisicao)) {
                 Log.warn("RA " + requisicao.chave() + " sem e-mail do solicitante. Trakis não foi chamado.");
@@ -52,10 +64,10 @@ public class AlmoxAppServicesImpl implements AlmoxAppServices {
         } catch (AlmoxException e) {
             Log.error("Falha ao criar requisição no Trakis para a RA " + requisicao.chave()
                     + " [" + e.getTipo() + "]: " + e.getMessage(), e);
-            avisar(requisicao.chave(), mensagemParaWhatsapp(e));
+            avisar(requisicao.chave(), mensagemParaWhatsapp(e.getTipo()));
         } catch (Exception e) {
             Log.error("Erro inesperado ao criar requisição no Trakis para a RA " + requisicao.chave(), e);
-            avisar(requisicao.chave(), "Erro inesperado ao criar a requisição no Trakis: " + e.getMessage());
+            avisar(requisicao.chave(), "Erro inesperado ao criar a requisição no Trakis. Consulte os logs.");
         }
     }
 
@@ -102,20 +114,19 @@ public class AlmoxAppServicesImpl implements AlmoxAppServices {
                 + " status=" + resultado.status();
     }
 
-    private String mensagemParaWhatsapp(AlmoxException e) {
-        String detalhe = " Detalhe: " + e.getMessage();
-        return switch (e.getTipo()) {
+    // Só tipo do erro + mensagem curta: sem corpo cru do Trakis, sem e-mail do solicitante.
+    private String mensagemParaWhatsapp(AlmoxException.Tipo tipo) {
+        return switch (tipo) {
             case SOLICITANTE_NAO_ENCONTRADO ->
-                    "Solicitante sem cadastro no Trakis (e-mail não encontrado). Cadastre o usuário e reprocesse em /almox." + detalhe;
-            case PRODUTO_NAO_ENCONTRADO ->
-                    "Produto do grid não encontrado no Trakis. Verifique o cadastro (externalId)." + detalhe;
-            case ESTOQUE_INSUFICIENTE -> "Estoque insuficiente no Trakis para a requisição." + detalhe;
-            case NAO_AUTORIZADO -> "Token do Trakis inválido ou sem permissão. Verifique ALMOX_TOKEN." + detalhe;
-            case LIMITE_REQUISICOES -> "Limite de requisições do Trakis atingido. Reprocesse em /almox." + detalhe;
-            case INDISPONIVEL -> "Trakis indisponível (erro, timeout ou falha de rede). Reprocesse em /almox." + detalhe;
-            case PAYLOAD_INVALIDO -> "Dados da RA recusados pelo Trakis (payload inválido)." + detalhe;
-            case CONFIGURACAO_AUSENTE -> "Integração com o Trakis mal configurada." + detalhe;
-            case RESPOSTA_INESPERADA -> "Resposta inesperada do Trakis." + detalhe;
+                    "Solicitante sem cadastro no Trakis. Cadastre o usuário e reprocesse.";
+            case PRODUTO_NAO_ENCONTRADO -> "Produto do grid não encontrado no Trakis. Verifique o cadastro.";
+            case ESTOQUE_INSUFICIENTE -> "Estoque insuficiente no Trakis.";
+            case NAO_AUTORIZADO -> "Token do Trakis inválido ou sem permissão.";
+            case LIMITE_REQUISICOES -> "Limite de requisições do Trakis atingido. Reprocesse.";
+            case INDISPONIVEL -> "Trakis indisponível (erro, timeout ou rede). Reprocesse.";
+            case PAYLOAD_INVALIDO -> "Dados da RA recusados pelo Trakis. Consulte os logs.";
+            case CONFIGURACAO_AUSENTE -> "Integração com o Trakis mal configurada. Consulte os logs.";
+            case RESPOSTA_INESPERADA -> "Resposta inesperada do Trakis. Consulte os logs.";
         };
     }
 
