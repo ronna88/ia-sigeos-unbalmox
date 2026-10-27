@@ -2,6 +2,8 @@ package com.suxberger.jira.controller;
 
 import com.suxberger.jira.exception.AlmoxException;
 import com.suxberger.jira.exception.AlmoxException.Tipo;
+import com.suxberger.jira.projection.ReprocessamentoResultado;
+import com.suxberger.jira.projection.ReprocessamentoResultado.Situacao;
 import com.suxberger.jira.services.AlmoxAppServices;
 import jakarta.ws.rs.core.Response;
 import org.junit.jupiter.api.Test;
@@ -53,12 +55,26 @@ class AlmoxControllerTest {
 
     @Test
     void chaveValidaComHeaderCertoReprocessa() {
-        when(servico.reprocessarRequisicao("RA-15200")).thenReturn("ok");
+        when(servico.reprocessarRequisicao("RA-15200")).thenReturn(resultado(Situacao.CRIADA));
 
         Response r = controller("segredo").reprocessar("RA-15200", "segredo");
 
-        assertEquals(200, r.getStatus());
+        assertEquals(201, r.getStatus());
         verify(servico).reprocessarRequisicao("RA-15200");
+    }
+
+    private static ReprocessamentoResultado resultado(Situacao situacao) {
+        return new ReprocessamentoResultado(situacao, "msg");
+    }
+
+    @Test
+    void situacoesViramStatusHttpCorretos() {
+        var esperado = java.util.Map.of(Situacao.CRIADA, 201, Situacao.JA_EXISTIA, 200,
+                Situacao.DESLIGADO, 503, Situacao.SEM_EMAIL, 422, Situacao.EM_PROCESSAMENTO, 409);
+        esperado.forEach((situacao, status) -> {
+            when(servico.reprocessarRequisicao("RA-1")).thenReturn(resultado(situacao));
+            assertEquals(status, controller("segredo").reprocessar("RA-1", "segredo").getStatus(), situacao.name());
+        });
     }
 
     @Test

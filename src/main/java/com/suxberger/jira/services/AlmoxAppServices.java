@@ -1,6 +1,7 @@
 package com.suxberger.jira.services;
 
 import com.suxberger.jira.projection.GridDataProjection;
+import com.suxberger.jira.projection.ReprocessamentoResultado;
 import com.suxberger.jira.projection.RequisicaoProjection;
 
 public interface AlmoxAppServices {
@@ -12,5 +13,5 @@ public interface AlmoxAppServices {
     void enviarEmParalelo(RequisicaoProjection requisicao, GridDataProjection gridData);
 
     /** Reprocessamento manual (rota /almox): busca a RA e o grid de novo e envia ao Trakis. Erros propagam. */
-    String reprocessarRequisicao(String raChave);
+    ReprocessamentoResultado reprocessarRequisicao(String raChave);
 }

@@ -5,6 +5,8 @@ import com.suxberger.jira.clients.WhatsappClient;
 import com.suxberger.jira.exception.AlmoxException;
 import com.suxberger.jira.projection.AlmoxResultado;
 import com.suxberger.jira.projection.GridDataProjection;
+import com.suxberger.jira.projection.ReprocessamentoResultado;
+import com.suxberger.jira.projection.ReprocessamentoResultado.Situacao;
 import com.suxberger.jira.projection.RequisicaoProjection;
 import com.suxberger.jira.services.AlmoxAppServices;
 import com.suxberger.jira.services.RaServices;
@@ -72,25 +74,28 @@ public class AlmoxAppServicesImpl implements AlmoxAppServices {
     }
 
     @Override
-    public String reprocessarRequisicao(String raChave) {
+    public ReprocessamentoResultado reprocessarRequisicao(String raChave) {
         if (!habilitado) {
-            return "Integração com o Trakis desligada (almox.enabled=false)";
+            return new ReprocessamentoResultado(Situacao.DESLIGADO,
+                    "Integração com o Trakis desligada (almox.enabled=false)");
         }
         if (!emProcessamento.add(raChave)) {
             Log.warn("Requisição duplicada ignorada no bypass do Trakis - já em processamento: " + raChave);
-            return "Requisição já está sendo processada: " + raChave;
+            return new ReprocessamentoResultado(Situacao.EM_PROCESSAMENTO,
+                    "Requisição já está sendo processada: " + raChave);
         }
         try {
-            RequisicaoProjection requisicao = raServices.buscarDadosRequisicao(raChave);
+            // Leitura sem notificar: um erro aqui não é "recusa" da RA, o operador vê o resultado na resposta.
+            RequisicaoProjection requisicao = raServices.buscarDadosRequisicaoSemNotificar(raChave);
             if (semEmailDoSolicitante(requisicao)) {
-                avisar(raChave, "A RA não tem e-mail do solicitante (reporter/creator). "
-                        + "A requisição NÃO foi criada no Trakis.");
-                return "RA " + raChave + " sem e-mail do solicitante. Trakis não foi chamado.";
+                return new ReprocessamentoResultado(Situacao.SEM_EMAIL,
+                        "RA " + raChave + " sem e-mail do solicitante. Trakis não foi chamado.");
             }
-            GridDataProjection gridData = raServices.getGridData(raChave);
+            GridDataProjection gridData = raServices.getGridDataSemNotificar(raChave);
             AlmoxResultado resultado = almoxAppClient.criarRequisicao(requisicao, gridData);
             avisarSeItensDivergem(raChave, resultado);
-            return descrever(raChave, resultado);
+            return new ReprocessamentoResultado(resultado.duplicada() ? Situacao.JA_EXISTIA : Situacao.CRIADA,
+                    descrever(raChave, resultado));
         } finally {
             emProcessamento.remove(raChave);
         }

@@ -4,6 +4,8 @@ import com.suxberger.jira.clients.AlmoxAppClient;
 import com.suxberger.jira.clients.WhatsappClient;
 import com.suxberger.jira.exception.AlmoxException;
 import com.suxberger.jira.exception.AlmoxException.Tipo;
+import com.suxberger.jira.exception.JiraException;
+import com.suxberger.jira.projection.ReprocessamentoResultado.Situacao;
 import com.suxberger.jira.projection.AlmoxResultado;
 import com.suxberger.jira.projection.GridDataProjection;
 import com.suxberger.jira.projection.RequisicaoProjection;
@@ -165,17 +167,71 @@ class AlmoxAppServicesImplTest {
 
     @Test
     void reprocessamentoPropagaErroDoClient() {
-        when(raServices.buscarDadosRequisicao("RA-1")).thenReturn(ra("a@unb.br"));
-        when(raServices.getGridData("RA-1")).thenReturn(GRID);
+        when(raServices.buscarDadosRequisicaoSemNotificar("RA-1")).thenReturn(ra("a@unb.br"));
+        when(raServices.getGridDataSemNotificar("RA-1")).thenReturn(GRID);
         when(client.criarRequisicao(any(), any())).thenThrow(new AlmoxException(Tipo.INDISPONIVEL, "fora"));
 
         assertThrows(AlmoxException.class, () -> servico(true).reprocessarRequisicao("RA-1"));
     }
 
     @Test
-    void reprocessamentoComFlagDesligadaNaoBuscaNada() {
-        servico(false).reprocessarRequisicao("RA-1");
+    void reprocessamentoComFlagDesligadaRetornaDesligadoSemBuscarNada() {
+        var r = servico(false).reprocessarRequisicao("RA-1");
 
+        assertEquals(Situacao.DESLIGADO, r.situacao());
         verifyNoInteractions(client, raServices);
+    }
+
+    @Test
+    void reprocessamentoSemEmailRetornaSemEmail() {
+        when(raServices.buscarDadosRequisicaoSemNotificar("RA-1")).thenReturn(ra(null));
+
+        assertEquals(Situacao.SEM_EMAIL, servico(true).reprocessarRequisicao("RA-1").situacao());
+        verify(client, never()).criarRequisicao(any(), any());
+    }
+
+    @Test
+    void reprocessamentoCriadoEJaExistia() {
+        when(raServices.buscarDadosRequisicaoSemNotificar("RA-1")).thenReturn(ra("a@unb.br"));
+        when(raServices.getGridDataSemNotificar("RA-1")).thenReturn(GRID);
+        when(client.criarRequisicao(any(), any()))
+                .thenReturn(new AlmoxResultado("i", "APROVADA", false, null))
+                .thenReturn(new AlmoxResultado("i", "APROVADA", true, true));
+        var servico = servico(true);
+
+        assertEquals(Situacao.CRIADA, servico.reprocessarRequisicao("RA-1").situacao());
+        assertEquals(Situacao.JA_EXISTIA, servico.reprocessarRequisicao("RA-1").situacao());
+    }
+
+    @Test
+    void reprocessamentoJaEmProcessamentoRetornaEmProcessamento() throws Exception {
+        CountDownLatch dentro = new CountDownLatch(1);
+        CountDownLatch liberar = new CountDownLatch(1);
+        when(raServices.buscarDadosRequisicaoSemNotificar("RA-1")).thenAnswer(inv -> {
+            dentro.countDown();
+            liberar.await(5, TimeUnit.SECONDS);
+            return ra("a@unb.br");
+        });
+        when(raServices.getGridDataSemNotificar("RA-1")).thenReturn(GRID);
+        when(client.criarRequisicao(any(), any())).thenReturn(new AlmoxResultado("i", "APROVADA", false, null));
+        var servico = servico(true);
+        Thread primeira = new Thread(() -> servico.reprocessarRequisicao("RA-1"));
+        primeira.start();
+        assertTrue(dentro.await(5, TimeUnit.SECONDS));
+
+        assertEquals(Situacao.EM_PROCESSAMENTO, servico.reprocessarRequisicao("RA-1").situacao());
+
+        liberar.countDown();
+        primeira.join(5000);
+    }
+
+    @Test
+    void erroDeLeituraNoReprocessamentoNaoNotificaWhatsapp() {
+        when(raServices.buscarDadosRequisicaoSemNotificar("RA-1")).thenThrow(new JiraException("jira fora"));
+
+        assertThrows(JiraException.class, () -> servico(true).reprocessarRequisicao("RA-1"));
+
+        verifyNoInteractions(whatsapp);
+        verify(raServices, never()).buscarDadosRequisicao(anyString());
     }
 }

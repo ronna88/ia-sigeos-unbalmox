@@ -118,6 +118,18 @@ class AlmoxAppClientTest {
     }
 
     @Test
+    void omiteSipacComMesmaRegraDaRaServices() throws Exception {
+        statusResposta = 201;
+        corpoResposta = "{\"id\":\"abc\"}";
+        for (String semSipac : new String[]{"NAO SE APLICA", "não possui", "nao", "NÃO", "", "  "}) {
+            client.criarRequisicao(ra(semSipac), grid(linha("10", "1", null)));
+            assertFalse(new ObjectMapper().readTree(corpoRecebido.get()).has("sipac"), semSipac);
+        }
+        client.criarRequisicao(ra("EMERGENCIA"), grid(linha("10", "1", null)));
+        assertEquals("EMERGENCIA", new ObjectMapper().readTree(corpoRecebido.get()).get("sipac").asText());
+    }
+
+    @Test
     void omiteSipacQuandoNao() throws Exception {
         statusResposta = 201;
         corpoResposta = "{\"id\":\"abc\",\"status\":\"APROVADA\"}";

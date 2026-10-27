@@ -10,6 +10,7 @@ import com.suxberger.jira.exception.AlmoxException.Tipo;
 import com.suxberger.jira.projection.AlmoxResultado;
 import com.suxberger.jira.projection.GridDataProjection;
 import com.suxberger.jira.projection.RequisicaoProjection;
+import com.suxberger.jira.util.SipacUtil;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -174,11 +175,7 @@ public class AlmoxAppClient {
     }
 
     private String sipacOuNull(String sipac) {
-        if (sipac == null || sipac.isBlank()) {
-            return null;
-        }
-        String normalizado = sipac.trim();
-        return normalizado.equalsIgnoreCase("NAO") || normalizado.equalsIgnoreCase("NÃO") ? null : normalizado;
+        return SipacUtil.semSipac(sipac) ? null : sipac.trim();
     }
 
     /** Soma quantidades de produtos repetidos, preservando a ordem do grid. */
@@ -202,7 +199,8 @@ public class AlmoxAppClient {
     }
 
     private String produtoId(GridDataProjection.RowsProjection.ColumnsProjection colunas) {
-        // Igual ao VtigerClient: id_vtiger (= externalId no Trakis); productid é o reserva.
+        // Parecido com o VtigerClient, mas intencionalmente diferente: id_vtiger (= externalId no Trakis) tem
+        // prioridade e desc.productid é o reserva quando id_vtiger é nulo OU vazio (o Vtiger só testa nulo).
         String id = colunas.id_vtiger();
         if (id == null || id.isBlank()) {
             id = colunas.desc() != null ? colunas.desc().productid() : null;

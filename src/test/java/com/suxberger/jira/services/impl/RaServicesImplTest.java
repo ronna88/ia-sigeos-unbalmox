@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.suxberger.jira.clients.GridClient;
 import com.suxberger.jira.clients.JiraClient;
 import com.suxberger.jira.clients.WhatsappClient;
+import com.suxberger.jira.exception.JiraException;
+import com.suxberger.jira.exception.VtigerException;
 import com.suxberger.jira.projection.GridDataProjection;
 import com.suxberger.jira.services.AlmoxAppServices;
 import com.suxberger.jira.services.IAServices;
@@ -11,12 +13,15 @@ import com.suxberger.jira.services.VtigerServices;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -89,6 +94,50 @@ class RaServicesImplTest {
         verify(vtigerServices).criarCotacao(eq("UNB-123"), eq(CHAVE), eq("Maria Criadora"), grid.capture());
         verify(almoxAppServices).enviarEmParalelo(any(), eq(grid.getValue()));
         assertEquals("10", grid.getValue().rows().get(0).columns().desc().productid());
+    }
+
+    @Test
+    void trakisEDespachadoAntesDoVtiger() {
+        when(jiraClient.getApprovalStatus(CHAVE)).thenReturn(APPROVAL_PENDENTE);
+        when(vtigerServices.criarCotacao(anyString(), anyString(), anyString(), any())).thenReturn("QUO=1");
+
+        raServices.entradaProcessamento(CHAVE);
+
+        InOrder ordem = inOrder(jiraClient, almoxAppServices, vtigerServices);
+        ordem.verify(jiraClient).approveRequest(CHAVE, "77");
+        ordem.verify(almoxAppServices).enviarEmParalelo(any(), any());
+        ordem.verify(vtigerServices).criarCotacao(anyString(), anyString(), anyString(), any());
+    }
+
+    @Test
+    void falhaDoVtigerContinuaSubindoMasTrakisJaFoiChamado() {
+        when(jiraClient.getApprovalStatus(CHAVE)).thenReturn(APPROVAL_PENDENTE);
+        when(vtigerServices.criarCotacao(anyString(), anyString(), anyString(), any()))
+                .thenThrow(new VtigerException("vtiger fora"));
+
+        assertThrows(VtigerException.class, () -> raServices.entradaProcessamento(CHAVE));
+
+        verify(almoxAppServices).enviarEmParalelo(any(), any());
+    }
+
+    @Test
+    void leituraSemNotificarNaoAvisaRecusadaNoWhatsappEmCasoDeErro() {
+        when(jiraClient.getOs(CHAVE)).thenThrow(new JiraException("jira fora"));
+        when(gridClient.getGridData(CHAVE)).thenReturn("não é json");
+
+        assertThrows(JiraException.class, () -> raServices.buscarDadosRequisicaoSemNotificar(CHAVE));
+        assertThrows(JiraException.class, () -> raServices.getGridDataSemNotificar(CHAVE));
+
+        verify(whatsappClient, never()).sendMessage(anyString(), anyString());
+    }
+
+    @Test
+    void leituraComNotificacaoContinuaAvisandoNoWebhook() {
+        when(jiraClient.getOs(CHAVE)).thenThrow(new JiraException("jira fora"));
+
+        assertThrows(JiraException.class, () -> raServices.buscarDadosRequisicao(CHAVE));
+
+        verify(whatsappClient).sendMessage(eq(CHAVE), anyString());
     }
 
     @Test

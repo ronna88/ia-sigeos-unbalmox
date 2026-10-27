@@ -1,6 +1,7 @@
 package com.suxberger.jira.controller;
 
 import com.suxberger.jira.exception.IntegracaoException;
+import com.suxberger.jira.projection.ReprocessamentoResultado;
 import com.suxberger.jira.services.AlmoxAppServices;
 import io.quarkus.logging.Log;
 import jakarta.ws.rs.HeaderParam;
@@ -44,7 +45,8 @@ public class AlmoxController {
             return resposta(Response.Status.BAD_REQUEST, "Chave da RA inválida");
         }
         try {
-            return Response.ok(Map.of("mensagem", almoxAppServices.reprocessarRequisicao(raChave))).build();
+            ReprocessamentoResultado r = almoxAppServices.reprocessarRequisicao(raChave);
+            return resposta(statusDe(r.situacao()), r.mensagem());
         } catch (IntegracaoException e) {
             Log.error("Falha ao reprocessar a RA " + raChave + " no Trakis", e);
             return resposta(Response.Status.BAD_GATEWAY, "Falha ao reprocessar a RA. Consulte os logs.");
@@ -63,7 +65,21 @@ public class AlmoxController {
                 chaveInformada.getBytes(StandardCharsets.UTF_8));
     }
 
+    private int statusDe(ReprocessamentoResultado.Situacao situacao) {
+        return switch (situacao) {
+            case CRIADA -> Response.Status.CREATED.getStatusCode();
+            case JA_EXISTIA -> Response.Status.OK.getStatusCode();
+            case DESLIGADO -> Response.Status.SERVICE_UNAVAILABLE.getStatusCode();
+            case SEM_EMAIL -> 422;
+            case EM_PROCESSAMENTO -> Response.Status.CONFLICT.getStatusCode();
+        };
+    }
+
     private Response resposta(Response.Status status, String mensagem) {
+        return resposta(status.getStatusCode(), mensagem);
+    }
+
+    private Response resposta(int status, String mensagem) {
         return Response.status(status).entity(Map.of("mensagem", mensagem)).build();
     }
 }

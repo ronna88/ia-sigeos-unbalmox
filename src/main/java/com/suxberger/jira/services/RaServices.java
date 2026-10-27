@@ -11,4 +11,10 @@ public interface RaServices {
     RequisicaoProjection buscarDadosRequisicao(String raChave);
 
     GridDataProjection getGridData(String raChave);
+
+    /** Mesma leitura de {@link #buscarDadosRequisicao}, mas sem avisar "recusada" no WhatsApp em caso de erro. */
+    RequisicaoProjection buscarDadosRequisicaoSemNotificar(String raChave);
+
+    /** Mesma leitura de {@link #getGridData}, mas sem avisar "recusada" no WhatsApp em caso de erro. */
+    GridDataProjection getGridDataSemNotificar(String raChave);
 }
