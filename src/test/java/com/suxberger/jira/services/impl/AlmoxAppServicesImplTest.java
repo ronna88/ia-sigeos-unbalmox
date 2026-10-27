@@ -49,6 +49,7 @@ class AlmoxAppServicesImplTest {
         whatsapp = mock(WhatsappClient.class);
         raServices = mock(RaServices.class);
         executor = mock(ManagedExecutor.class);
+        when(raServices.estaAprovadaNoJira(anyString())).thenReturn(true);
         doAnswer(inv -> {
             ((Runnable) inv.getArgument(0)).run();
             return null;
@@ -145,6 +146,20 @@ class AlmoxAppServicesImplTest {
         doThrow(new java.util.concurrent.RejectedExecutionException("cheio")).when(executor).execute(any(Runnable.class));
 
         assertDoesNotThrow(() -> servico(true).enviarEmParalelo(ra("a@unb.br"), GRID));
+
+        verify(whatsapp).sendAlert(eq("RA-1"), contains("despachar"));
+    }
+
+    @Test
+    void reprocessamentoDeRaNaoAprovadaNoJiraNaoLeNemEnviaNada() {
+        when(raServices.estaAprovadaNoJira("RA-1")).thenReturn(false);
+
+        var r = servico(true).reprocessarRequisicao("RA-1");
+
+        assertEquals(Situacao.NAO_APROVADA, r.situacao());
+        assertEquals("RA ainda não aprovada no Jira", r.mensagem());
+        verifyNoInteractions(client, whatsapp);
+        verify(raServices, never()).buscarDadosRequisicaoSemNotificar(anyString());
     }
 
     @Test

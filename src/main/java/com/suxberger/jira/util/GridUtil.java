@@ -70,7 +70,7 @@ public final class GridUtil {
     }
 
     /** qtde se preenchida, senão qtde_retirada (vírgula decimal aceita). Vazio se ausente, inválida ou <= 0. */
-    static Optional<BigDecimal> quantidadeEfetiva(ColumnsProjection colunas) {
+    public static Optional<BigDecimal> quantidadeEfetiva(ColumnsProjection colunas) {
         String bruta = colunas.qtde() == null || colunas.qtde().isBlank() ? colunas.qtde_retirada() : colunas.qtde();
         if (bruta == null || bruta.isBlank()) {
             return Optional.empty();
@@ -103,8 +103,9 @@ public final class GridUtil {
                     + " linhas, somado " + String.join(" + ",
                     parcelas.stream().map(p -> p.stripTrailingZeros().toPlainString()).toList()) + " = " + somaTexto);
             ColumnsProjection c = primeira.columns();
+            // id_vtiger = a chave do agrupamento, para o VtigerClient nunca receber vazio quando o ID veio de productid.
             return new RowsProjection(new ColumnsProjection(c.desc(), somaTexto, null, c.qtdestoque(), c.unit(),
-                    c.id_vtiger()));
+                    produtoId));
         }
     }
 }

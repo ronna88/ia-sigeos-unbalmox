@@ -10,6 +10,7 @@ import com.suxberger.jira.exception.AlmoxException.Tipo;
 import com.suxberger.jira.projection.AlmoxResultado;
 import com.suxberger.jira.projection.GridDataProjection;
 import com.suxberger.jira.projection.RequisicaoProjection;
+import com.suxberger.jira.util.GridUtil;
 import com.suxberger.jira.util.SipacUtil;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -22,7 +23,6 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -178,58 +178,35 @@ public class AlmoxAppClient {
         return SipacUtil.semSipac(sipac) ? null : sipac.trim();
     }
 
-    /** Soma quantidades de produtos repetidos, preservando a ordem do grid. */
+    /** Uma linha do grid = um item. O grid já chega com repetidos somados (GridUtil). */
     private List<ItemPayload> montarItens(GridDataProjection gridData) {
-        Map<String, BigDecimal> quantidadePorProduto = new LinkedHashMap<>();
-        for (GridDataProjection.RowsProjection row : gridData.rows()) {
-            var colunas = row.columns();
-            String produtoId = produtoId(colunas);
-            if (quantidadePorProduto.containsKey(produtoId)) {
-                Log.warn("Produto repetido no grid: " + produtoId + ". Quantidades somadas no Trakis "
-                        + "(o Vtiger usa só a primeira linha).");
-            }
-            quantidadePorProduto.merge(produtoId, quantidadeDaLinha(colunas, produtoId), BigDecimal::add);
-        }
-        if (quantidadePorProduto.isEmpty()) {
+        List<ItemPayload> itens = gridData.rows().stream()
+                .map(row -> new ItemPayload(produtoId(row.columns()), quantidade(row.columns())))
+                .toList();
+        if (itens.isEmpty()) {
             throw new AlmoxException(Tipo.PAYLOAD_INVALIDO, "Grid de materiais sem itens");
         }
-        return quantidadePorProduto.entrySet().stream()
-                .map(e -> new ItemPayload(e.getKey(), e.getValue()))
-                .toList();
+        return itens;
     }
 
     private String produtoId(GridDataProjection.RowsProjection.ColumnsProjection colunas) {
-        // Parecido com o VtigerClient, mas intencionalmente diferente: id_vtiger (= externalId no Trakis) tem
-        // prioridade e desc.productid é o reserva quando id_vtiger é nulo OU vazio (o Vtiger só testa nulo).
-        String id = colunas.id_vtiger();
-        if (id == null || id.isBlank()) {
-            id = colunas.desc() != null ? colunas.desc().productid() : null;
-        }
-        if (id == null || id.isBlank()) {
+        String id = GridUtil.produtoId(colunas);
+        if (id == null) {
             throw new AlmoxException(Tipo.PAYLOAD_INVALIDO, "Linha do grid sem ID de produto");
         }
-        return id.trim();
+        return id;
     }
 
-    // Mesma regra do Vtiger: qtde; se vazia, qtde_retirada.
-    private BigDecimal quantidadeDaLinha(GridDataProjection.RowsProjection.ColumnsProjection colunas, String produtoId) {
-        String bruta = colunas.qtde() == null || colunas.qtde().isBlank() ? colunas.qtde_retirada() : colunas.qtde();
-        if (bruta == null || bruta.isBlank()) {
-            throw new AlmoxException(Tipo.PAYLOAD_INVALIDO, "Quantidade ausente para o produto " + produtoId);
+    // Regra de quantidade compartilhada (GridUtil); aqui só a validação específica do Trakis.
+    private BigDecimal quantidade(GridDataProjection.RowsProjection.ColumnsProjection colunas) {
+        BigDecimal quantidade = GridUtil.quantidadeEfetiva(colunas).orElseThrow(() -> new AlmoxException(
+                Tipo.PAYLOAD_INVALIDO, "Quantidade ausente, inválida ou <= 0 para o produto " + GridUtil.produtoId(colunas)));
+        BigDecimal normalizada = quantidade.stripTrailingZeros();
+        if (normalizada.scale() > MAX_CASAS_DECIMAIS) {
+            throw new AlmoxException(Tipo.PAYLOAD_INVALIDO, "Quantidade com mais de " + MAX_CASAS_DECIMAIS
+                    + " casas decimais para o produto " + GridUtil.produtoId(colunas));
         }
-        BigDecimal quantidade;
-        try {
-            quantidade = new BigDecimal(bruta.trim().replace(',', '.'));
-        } catch (NumberFormatException e) {
-            throw new AlmoxException(Tipo.PAYLOAD_INVALIDO,
-                    "Quantidade inválida '" + bruta + "' para o produto " + produtoId, e);
-        }
-        if (quantidade.signum() <= 0 || quantidade.stripTrailingZeros().scale() > MAX_CASAS_DECIMAIS) {
-            throw new AlmoxException(Tipo.PAYLOAD_INVALIDO,
-                    "Quantidade deve ser > 0 com até " + MAX_CASAS_DECIMAIS + " casas decimais: '" + bruta
-                            + "' (produto " + produtoId + ")");
-        }
-        return quantidade;
+        return normalizada;
     }
 
     private String serializar(RequisicaoPayload payload) {

@@ -111,10 +111,12 @@ class AlmoxAppClientTest {
         assertTrue(json.get("autoApprove").asBoolean());
         assertEquals("RA-15200", json.get("externalRef").asText());
         assertEquals("rel@unb.br", json.get("requester").get("email").asText());
-        assertEquals(2, json.get("items").size());
+        // O client não soma: o grid já chega somado (GridUtil). Uma linha = um item.
+        assertEquals(3, json.get("items").size());
         assertEquals("10", json.get("items").get(0).get("externalProductId").asText());
-        assertEquals(3.5, json.get("items").get(0).get("quantity").asDouble());
-        assertEquals(4, json.get("items").get(1).get("quantity").asInt());
+        assertEquals(2, json.get("items").get(0).get("quantity").asInt());
+        assertEquals(1.5, json.get("items").get(1).get("quantity").asDouble());
+        assertEquals(4, json.get("items").get(2).get("quantity").asInt());
     }
 
     @Test
@@ -279,20 +281,17 @@ class AlmoxAppClientTest {
     }
 
     @Test
-    void prefereIdVtigerEDepoisProductidESomaRepetidos() throws Exception {
+    void prefereIdVtigerEDepoisProductidSemSomar() throws Exception {
         statusResposta = 201;
         corpoResposta = "{\"id\":\"a\"}";
         var comIdVtiger = new RowsProjection(new ColumnsProjection(new DescProjection("x", "TRAKIS-1"), "1", null,
                 null, null, "VT-9"));
-        var repetida = new RowsProjection(new ColumnsProjection(new DescProjection("x", "OUTRO"), "2", null,
-                null, null, "VT-9"));
 
-        client.criarRequisicao(ra("1"), grid(comIdVtiger, repetida, linha("55", "1", null)));
+        client.criarRequisicao(ra("1"), grid(comIdVtiger, linha("55", "1", null)));
 
         JsonNode itens = new ObjectMapper().readTree(corpoRecebido.get()).get("items");
         assertEquals(2, itens.size());
         assertEquals("VT-9", itens.get(0).get("externalProductId").asText());
-        assertEquals(3, itens.get(0).get("quantity").asInt());
         assertEquals("55", itens.get(1).get("externalProductId").asText());
     }
 }

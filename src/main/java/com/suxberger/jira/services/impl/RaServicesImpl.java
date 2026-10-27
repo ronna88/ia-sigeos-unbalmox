@@ -9,6 +9,7 @@ import com.suxberger.jira.clients.VtigerClient;
 import com.suxberger.jira.clients.WhatsappClient;
 import com.suxberger.jira.exception.IntegracaoException;
 import com.suxberger.jira.exception.JiraException;
+import com.suxberger.jira.exception.ValidacaoRaException;
 import com.suxberger.jira.projection.ApprovalStatusProjection;
 import com.suxberger.jira.projection.GridDataProjection;
 import com.suxberger.jira.projection.RADataProjection;
@@ -126,6 +127,18 @@ public class RaServicesImpl implements RaServices {
         return "Solicitação aprovada e cotação criada no Vtiger: " + vtigerResponse;
     }
 
+    @Override
+    public boolean estaAprovadaNoJira(String raChave) {
+        try {
+            ApprovalStatusProjection status = objectMapper.readValue(jiraClient.getApprovalStatus(raChave),
+                    ApprovalStatusProjection.class);
+            return status != null && status.values() != null && !status.values().isEmpty()
+                    && "approved".equals(status.values().get(0).finalDecision());
+        } catch (JsonProcessingException e) {
+            throw new JiraException("Falha ao mapear resposta de status de aprovação do Jira", e);
+        }
+    }
+
     private String obterAprovacaoPendente(String raChave) {
         try {
             String approvalStatusResponse = jiraClient.getApprovalStatus(raChave);
@@ -169,7 +182,7 @@ public class RaServicesImpl implements RaServices {
             gridData.rows().forEach(row -> {
                 if (row.columns().desc() == null) {
                     notificarSe(notificar, raChave, "Grid de materiais inválido. Existe uma linha a mais em branco!");
-                    throw new JiraException("Grid de materiais inválido!");
+                    throw new ValidacaoRaException("Grid de materiais inválido!");
                 }
             });
             return gridData;
@@ -203,7 +216,7 @@ public class RaServicesImpl implements RaServices {
             String osChave = ra.fields().description().extractOsChave();
             String sipac = ra.fields().description().extractSipac();
             String tituloQUO = criaResumoVtigerQUO(sipac, osChave);
-            String displayName = ra.fields().creator().displayName();
+            String displayName = ra.fields().displayNameSolicitante();
             if (!SipacUtil.semSipac(sipac)) {
                 // SIPAC NAO é NULL e nao tem escrito NAO
                 // o sipac tem que existir no resumo da ra
@@ -212,12 +225,19 @@ public class RaServicesImpl implements RaServices {
                 if (!ra.fields().summary().contains(sipac)) {
                     Log.info("SIPAC não presente no resumo da RA");
                     notificarSe(notificar, raChave, "SIPAC extraído da descrição não corresponde ao SIPAC presente no resumo da RA. Verifique a RA: " + raChave);
-                    throw new JiraException("SIPAC extraído da descrição não corresponde ao SIPAC presente no resumo da RA. Verifique a RA: " + raChave);
+                    throw new ValidacaoRaException("SIPAC extraído da descrição não corresponde ao SIPAC presente no resumo da RA. Verifique a RA: " + raChave);
                 }
             }
             Log.info("Requisição: chave=" + raChave + " osChave=" + osChave + " sipac=" + sipac + "Título QUO=" + tituloQUO + " Descricao=" + descricao);
             String requesterEmail = ra.fields().emailSolicitante();
             return new RequisicaoProjection(raChave, osChave, sipac, tituloQUO, descricao, displayName, requesterEmail);
+        } catch (ValidacaoRaException e) {
+            if (!notificar) {
+                throw e; // reprocessamento: o operador recebe o motivo da validação
+            }
+            Log.error("Erro de integração ao buscar dados da RA: " + raChave, e);
+            notificarRejeicao(raChave, "Erro de integração ao buscar dados da RA: " + raChave);
+            throw new JiraException("Erro de integração ao buscar dados da RA: " + raChave, e);
         } catch (IntegracaoException e) {
             Log.error("Erro de integração ao buscar dados da RA: " + raChave, e);
             notificarSe(notificar, raChave, "Erro de integração ao buscar dados da RA: " + raChave);

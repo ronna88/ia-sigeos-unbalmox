@@ -70,7 +70,7 @@ class AlmoxControllerTest {
     @Test
     void situacoesViramStatusHttpCorretos() {
         var esperado = java.util.Map.of(Situacao.CRIADA, 201, Situacao.JA_EXISTIA, 200,
-                Situacao.DESLIGADO, 503, Situacao.SEM_EMAIL, 422, Situacao.EM_PROCESSAMENTO, 409);
+                Situacao.DESLIGADO, 503, Situacao.SEM_EMAIL, 422, Situacao.EM_PROCESSAMENTO, 409, Situacao.NAO_APROVADA, 409);
         esperado.forEach((situacao, status) -> {
             when(servico.reprocessarRequisicao("RA-1")).thenReturn(resultado(situacao));
             assertEquals(status, controller("segredo").reprocessar("RA-1", "segredo").getStatus(), situacao.name());
@@ -86,5 +86,40 @@ class AlmoxControllerTest {
 
         assertEquals(502, r.getStatus());
         assertFalse(r.getEntity().toString().contains("secreto"));
+    }
+
+    @Test
+    void erroDoTrakisViraStatusEMensagemFixaPorTipo() {
+        var esperado = java.util.Map.of(
+                Tipo.SOLICITANTE_NAO_ENCONTRADO, 422, Tipo.PRODUTO_NAO_ENCONTRADO, 422, Tipo.PAYLOAD_INVALIDO, 422,
+                Tipo.ESTOQUE_INSUFICIENTE, 409, Tipo.INDISPONIVEL, 502, Tipo.NAO_AUTORIZADO, 502,
+                Tipo.RESPOSTA_INESPERADA, 502, Tipo.LIMITE_REQUISICOES, 502, Tipo.CONFIGURACAO_AUSENTE, 502);
+        esperado.forEach((tipo, status) -> {
+            org.mockito.Mockito.doThrow(new AlmoxException(tipo, "corpo cru do trakis a@unb.br"))
+                    .when(servico).reprocessarRequisicao("RA-1");
+            Response r = controller("segredo").reprocessar("RA-1", "segredo");
+            assertEquals(status, r.getStatus(), tipo.name());
+            assertFalse(r.getEntity().toString().contains("a@unb.br"), tipo.name());
+            assertFalse(r.getEntity().toString().contains("corpo cru"), tipo.name());
+        });
+    }
+
+    @Test
+    void indisponivelDizParaTentarDeNovo() {
+        when(servico.reprocessarRequisicao("RA-1")).thenThrow(new AlmoxException(Tipo.INDISPONIVEL, "x"));
+
+        assertEquals("{mensagem=Trakis indisponível, tente de novo}",
+                controller("segredo").reprocessar("RA-1", "segredo").getEntity().toString());
+    }
+
+    @Test
+    void validacaoDaRaViraRespostaComAMensagemDaValidacao() {
+        when(servico.reprocessarRequisicao("RA-1"))
+                .thenThrow(new com.suxberger.jira.exception.ValidacaoRaException("SIPAC não confere na RA-1"));
+
+        Response r = controller("segredo").reprocessar("RA-1", "segredo");
+
+        assertEquals(422, r.getStatus());
+        assertEquals("{mensagem=SIPAC não confere na RA-1}", r.getEntity().toString());
     }
 }

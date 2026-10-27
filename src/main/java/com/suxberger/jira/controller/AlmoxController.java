@@ -1,6 +1,8 @@
 package com.suxberger.jira.controller;
 
+import com.suxberger.jira.exception.AlmoxException;
 import com.suxberger.jira.exception.IntegracaoException;
+import com.suxberger.jira.exception.ValidacaoRaException;
 import com.suxberger.jira.projection.ReprocessamentoResultado;
 import com.suxberger.jira.services.AlmoxAppServices;
 import io.quarkus.logging.Log;
@@ -47,6 +49,12 @@ public class AlmoxController {
         try {
             ReprocessamentoResultado r = almoxAppServices.reprocessarRequisicao(raChave);
             return resposta(statusDe(r.situacao()), r.mensagem());
+        } catch (AlmoxException e) {
+            Log.error("Trakis recusou o reprocessamento da RA " + raChave + " [" + e.getTipo() + "]", e);
+            return respostaDoErroDoTrakis(e.getTipo());
+        } catch (ValidacaoRaException e) {
+            Log.warn("RA " + raChave + " não passou na validação: " + e.getMessage());
+            return resposta(422, e.getMessage());
         } catch (IntegracaoException e) {
             Log.error("Falha ao reprocessar a RA " + raChave + " no Trakis", e);
             return resposta(Response.Status.BAD_GATEWAY, "Falha ao reprocessar a RA. Consulte os logs.");
@@ -65,13 +73,25 @@ public class AlmoxController {
                 chaveInformada.getBytes(StandardCharsets.UTF_8));
     }
 
+    // Mensagens fixas por tipo: nunca repassam corpo do Trakis nem e-mail.
+    private Response respostaDoErroDoTrakis(AlmoxException.Tipo tipo) {
+        return switch (tipo) {
+            case SOLICITANTE_NAO_ENCONTRADO -> resposta(422, "Solicitante sem cadastro no Trakis");
+            case PRODUTO_NAO_ENCONTRADO -> resposta(422, "Produto do grid não encontrado no Trakis");
+            case PAYLOAD_INVALIDO -> resposta(422, "Dados da RA recusados pelo Trakis (payload inválido)");
+            case ESTOQUE_INSUFICIENTE -> resposta(409, "Estoque insuficiente no Trakis");
+            case INDISPONIVEL -> resposta(502, "Trakis indisponível, tente de novo");
+            default -> resposta(502, "Falha ao reprocessar a RA. Consulte os logs.");
+        };
+    }
+
     private int statusDe(ReprocessamentoResultado.Situacao situacao) {
         return switch (situacao) {
             case CRIADA -> Response.Status.CREATED.getStatusCode();
             case JA_EXISTIA -> Response.Status.OK.getStatusCode();
             case DESLIGADO -> Response.Status.SERVICE_UNAVAILABLE.getStatusCode();
             case SEM_EMAIL -> 422;
-            case EM_PROCESSAMENTO -> Response.Status.CONFLICT.getStatusCode();
+            case EM_PROCESSAMENTO, NAO_APROVADA -> Response.Status.CONFLICT.getStatusCode();
         };
     }
 

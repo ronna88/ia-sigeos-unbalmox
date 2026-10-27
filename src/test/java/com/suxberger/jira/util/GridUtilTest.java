@@ -100,4 +100,13 @@ class GridUtilTest {
         assertSame(semId, somado.rows().get(0));
         assertEquals("2", qtde(somado, 1));
     }
+
+    @Test
+    void linhaSomadaTemIdVtigerIgualAChaveDoAgrupamento() {
+        var somado = GridUtil.somarRepetidos(grid(linha("123", "", "1", null), linha("999", "123", "2", null)));
+
+        assertEquals(1, somado.rows().size());
+        assertEquals("123", somado.rows().get(0).columns().id_vtiger());
+        assertEquals("3", qtde(somado, 0));
+    }
 }

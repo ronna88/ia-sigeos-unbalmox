@@ -17,4 +17,7 @@ public interface RaServices {
 
     /** Mesma leitura de {@link #getGridData}, mas sem avisar "recusada" no WhatsApp em caso de erro. */
     GridDataProjection getGridDataSemNotificar(String raChave);
+
+    /** Somente leitura: a aprovação da RA no Jira já foi dada (finalDecision = approved)? */
+    boolean estaAprovadaNoJira(String raChave);
 }

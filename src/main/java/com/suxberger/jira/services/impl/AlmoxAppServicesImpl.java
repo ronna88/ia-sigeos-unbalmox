@@ -50,6 +50,7 @@ public class AlmoxAppServicesImpl implements AlmoxAppServices {
             executor.execute(() -> processarSemPropagar(requisicao, gridData));
         } catch (Exception e) {
             Log.error("Não foi possível despachar o envio ao Trakis da RA " + requisicao.chave(), e);
+            avisar(requisicao.chave(), "Não foi possível despachar o envio ao Trakis. A requisição NÃO foi criada; reprocesse.");
         }
     }
 
@@ -86,6 +87,9 @@ public class AlmoxAppServicesImpl implements AlmoxAppServices {
                     "Requisição já está sendo processada: " + raChave);
         }
         try {
+            if (!raServices.estaAprovadaNoJira(raChave)) {
+                return new ReprocessamentoResultado(Situacao.NAO_APROVADA, "RA ainda não aprovada no Jira");
+            }
             // Leitura sem notificar: um erro aqui não é "recusa" da RA, o operador vê o resultado na resposta.
             RequisicaoProjection requisicao = raServices.buscarDadosRequisicaoSemNotificar(raChave);
             if (semEmailDoSolicitante(requisicao)) {

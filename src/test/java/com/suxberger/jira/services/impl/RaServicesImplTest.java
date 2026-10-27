@@ -16,6 +16,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -121,6 +122,45 @@ class RaServicesImplTest {
         assertEquals("7", somado.rows().get(0).columns().qtde());
         assertEquals(somado, vtiger.getValue());
         assertEquals(somado, trakis.getValue());
+    }
+
+    @Test
+    void creatorNuloNaoQuebraENomeEEmailCaemNoReporter() {
+        String semCreator = RA_JSON.replaceFirst("\"creator\":\\{[^}]*\\},", "");
+        when(jiraClient.getOs(CHAVE)).thenReturn(semCreator);
+
+        var dados = raServices.buscarDadosRequisicao(CHAVE);
+
+        assertEquals("Joao Relator", dados.displayName());
+        assertEquals("relator@unb.br", dados.requesterEmail());
+    }
+
+    @Test
+    void estaAprovadaNoJiraLeSomenteOFinalDecision() {
+        when(jiraClient.getApprovalStatus(CHAVE)).thenReturn(
+                "{\"values\":[{\"id\":\"1\",\"finalDecision\":\"approved\",\"canAnswerApproval\":false}]}");
+        assertTrue(raServices.estaAprovadaNoJira(CHAVE));
+
+        when(jiraClient.getApprovalStatus(CHAVE)).thenReturn(APPROVAL_PENDENTE);
+        assertFalse(raServices.estaAprovadaNoJira(CHAVE));
+
+        when(jiraClient.getApprovalStatus(CHAVE)).thenReturn("{\"values\":[]}");
+        assertFalse(raServices.estaAprovadaNoJira(CHAVE));
+
+        verify(jiraClient, never()).approveRequest(anyString(), anyString());
+        verify(whatsappClient, never()).sendMessage(anyString(), anyString());
+    }
+
+    @Test
+    void validacaoDoSipacNoReprocessamentoPropagaOMotivoSemNotificar() {
+        String sipacErrado = RA_JSON.replace("Número SIPAC: NAO", "Número SIPAC: 2026/999");
+        when(jiraClient.getOs(CHAVE)).thenReturn(sipacErrado);
+
+        var e = assertThrows(com.suxberger.jira.exception.ValidacaoRaException.class,
+                () -> raServices.buscarDadosRequisicaoSemNotificar(CHAVE));
+
+        assertTrue(e.getMessage().contains("SIPAC"));
+        verify(whatsappClient, never()).sendMessage(anyString(), anyString());
     }
 
     @Test
