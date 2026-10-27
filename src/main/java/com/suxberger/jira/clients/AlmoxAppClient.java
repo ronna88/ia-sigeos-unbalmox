@@ -47,7 +47,12 @@ public class AlmoxAppClient {
         this.almoxUrl = almoxUrl;
         this.almoxToken = almoxToken;
         this.timeout = Duration.ofSeconds(timeoutSegundos);
-        this.httpClient = HttpClient.newBuilder().connectTimeout(timeout).build();
+        // HTTP/1.1 fixo: o padrão do Java (HTTP_2) manda "Upgrade: h2c" em http://,
+        // e o servidor do Next.js (Trakis) fecha a conexão sem responder (IOException).
+        this.httpClient = HttpClient.newBuilder()
+                .version(HttpClient.Version.HTTP_1_1)
+                .connectTimeout(timeout)
+                .build();
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
