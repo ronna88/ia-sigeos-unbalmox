@@ -10,6 +10,7 @@ import com.suxberger.jira.projection.ReprocessamentoResultado.Situacao;
 import com.suxberger.jira.projection.RequisicaoProjection;
 import com.suxberger.jira.services.AlmoxAppServices;
 import com.suxberger.jira.services.RaServices;
+import com.suxberger.jira.util.GridUtil;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -91,7 +92,7 @@ public class AlmoxAppServicesImpl implements AlmoxAppServices {
                 return new ReprocessamentoResultado(Situacao.SEM_EMAIL,
                         "RA " + raChave + " sem e-mail do solicitante. Trakis não foi chamado.");
             }
-            GridDataProjection gridData = raServices.getGridDataSemNotificar(raChave);
+            GridDataProjection gridData = GridUtil.somarRepetidos(raServices.getGridDataSemNotificar(raChave), raChave);
             AlmoxResultado resultado = almoxAppClient.criarRequisicao(requisicao, gridData);
             avisarSeItensDivergem(raChave, resultado);
             return new ReprocessamentoResultado(resultado.duplicada() ? Situacao.JA_EXISTIA : Situacao.CRIADA,

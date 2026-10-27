@@ -6,6 +6,7 @@ import com.suxberger.jira.projection.GridDataProjection;
 import com.suxberger.jira.projection.RequisicaoProjection;
 import com.suxberger.jira.services.RaServices;
 import com.suxberger.jira.services.VtigerServices;
+import com.suxberger.jira.util.GridUtil;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.config.inject.ConfigProperty;

@@ -97,6 +97,33 @@ class RaServicesImplTest {
     }
 
     @Test
+    void iaVtigerETrakisRecebemOGridComMateriaisRepetidosSomados() {
+        String gridRepetido = """
+                {"rows":[
+                 {"columns":{"desc":{"label":"Bucha","productid":"44041"},"qtde":"5"}},
+                 {"columns":{"desc":{"label":"Prego","productid":"7"},"qtde":"1"}},
+                 {"columns":{"desc":{"label":"Bucha","productid":"44041"},"qtde":"2"}}]}
+                """;
+        when(gridClient.getGridData(CHAVE)).thenReturn(gridRepetido);
+        when(jiraClient.getApprovalStatus(CHAVE)).thenReturn(APPROVAL_PENDENTE);
+        when(vtigerServices.criarCotacao(anyString(), anyString(), anyString(), any())).thenReturn("QUO=1");
+
+        raServices.entradaProcessamento(CHAVE);
+
+        ArgumentCaptor<Object> ia = ArgumentCaptor.forClass(Object.class);
+        ArgumentCaptor<GridDataProjection> vtiger = ArgumentCaptor.forClass(GridDataProjection.class);
+        ArgumentCaptor<GridDataProjection> trakis = ArgumentCaptor.forClass(GridDataProjection.class);
+        verify(iaServices).solicitarAprovacaoIA(anyString(), ia.capture());
+        verify(vtigerServices).criarCotacao(anyString(), anyString(), anyString(), vtiger.capture());
+        verify(almoxAppServices).enviarEmParalelo(any(), trakis.capture());
+        GridDataProjection somado = (GridDataProjection) ia.getValue();
+        assertEquals(2, somado.rows().size());
+        assertEquals("7", somado.rows().get(0).columns().qtde());
+        assertEquals(somado, vtiger.getValue());
+        assertEquals(somado, trakis.getValue());
+    }
+
+    @Test
     void trakisEDespachadoAntesDoVtiger() {
         when(jiraClient.getApprovalStatus(CHAVE)).thenReturn(APPROVAL_PENDENTE);
         when(vtigerServices.criarCotacao(anyString(), anyString(), anyString(), any())).thenReturn("QUO=1");

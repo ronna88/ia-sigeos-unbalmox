@@ -17,6 +17,7 @@ import com.suxberger.jira.services.AlmoxAppServices;
 import com.suxberger.jira.services.IAServices;
 import com.suxberger.jira.services.RaServices;
 import com.suxberger.jira.services.VtigerServices;
+import com.suxberger.jira.util.GridUtil;
 import com.suxberger.jira.util.SipacUtil;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -68,7 +69,8 @@ public class RaServicesImpl implements RaServices {
                 Log.error("Resposta da IA na avaliação inicial: " + aprovacaoInicial);
                 return "Solicitação rejeitada pela IA na avaliação inicial.";
             }
-            GridDataProjection gridData = getGridData(dadosRequisicao.chave());
+            // Soma materiais repetidos uma única vez: IA, Trakis e Vtiger recebem a mesma lista.
+            GridDataProjection gridData = GridUtil.somarRepetidos(getGridData(dadosRequisicao.chave()), dadosRequisicao.chave());
             String iaResponse = iaServices.solicitarAprovacaoIA(dadosRequisicao.descricao(), gridData);
             if (iaResponse == null || iaResponse.isEmpty()) {
                 Log.error("IA não retornou uma resposta para a RA: " + dadosRequisicao.chave());
