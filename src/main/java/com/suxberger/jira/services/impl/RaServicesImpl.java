@@ -9,15 +9,20 @@ import com.suxberger.jira.clients.VtigerClient;
 import com.suxberger.jira.clients.WhatsappClient;
 import com.suxberger.jira.exception.IntegracaoException;
 import com.suxberger.jira.exception.JiraException;
+import com.suxberger.jira.exception.ValidacaoRaException;
 import com.suxberger.jira.projection.ApprovalStatusProjection;
 import com.suxberger.jira.projection.GridDataProjection;
 import com.suxberger.jira.projection.RADataProjection;
 import com.suxberger.jira.projection.RequisicaoProjection;
+import com.suxberger.jira.services.AlmoxAppServices;
 import com.suxberger.jira.services.IAServices;
 import com.suxberger.jira.services.RaServices;
 import com.suxberger.jira.services.VtigerServices;
+import com.suxberger.jira.util.GridUtil;
+import com.suxberger.jira.util.SipacUtil;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -33,15 +38,21 @@ public class RaServicesImpl implements RaServices {
     private final GridClient gridClient;
     private final VtigerServices vtigerServices;
     private final WhatsappClient whatsappClient;
+    private final AlmoxAppServices almoxAppServices;
+    private final boolean vtigerHabilitado;
 
     public RaServicesImpl(JiraClient jiraClient, ObjectMapper objectMapper,
-                          GridClient gridClient, IAServices iaServices, VtigerServices vtigerServices, WhatsappClient whatsappClient) {
+                          GridClient gridClient, IAServices iaServices, VtigerServices vtigerServices, WhatsappClient whatsappClient,
+                          AlmoxAppServices almoxAppServices,
+                          @ConfigProperty(name = "vtiger.enabled", defaultValue = "true") boolean vtigerHabilitado) {
         this.jiraClient = jiraClient;
         this.objectMapper = objectMapper;
         this.iaServices = iaServices;
         this.gridClient = gridClient;
         this.vtigerServices = vtigerServices;
         this.whatsappClient = whatsappClient;
+        this.almoxAppServices = almoxAppServices;
+        this.vtigerHabilitado = vtigerHabilitado;
     }
 
     @Override
@@ -59,7 +70,8 @@ public class RaServicesImpl implements RaServices {
                 Log.error("Resposta da IA na avaliação inicial: " + aprovacaoInicial);
                 return "Solicitação rejeitada pela IA na avaliação inicial.";
             }
-            GridDataProjection gridData = getGridData(dadosRequisicao.chave());
+            // Soma materiais repetidos uma única vez: IA, Trakis e Vtiger recebem a mesma lista.
+            GridDataProjection gridData = GridUtil.somarRepetidos(getGridData(dadosRequisicao.chave()), dadosRequisicao.chave());
             String iaResponse = iaServices.solicitarAprovacaoIA(dadosRequisicao.descricao(), gridData);
             if (iaResponse == null || iaResponse.isEmpty()) {
                 Log.error("IA não retornou uma resposta para a RA: " + dadosRequisicao.chave());
@@ -98,9 +110,33 @@ public class RaServicesImpl implements RaServices {
         String approveResponse = jiraClient.approveRequest(dadosRequisicao.chave(), approvalId);
         Log.info(approveResponse);
 
+        // Trakis primeiro (assíncrono, nunca propaga): uma falha do Vtiger abaixo não impede o envio.
+        almoxAppServices.enviarEmParalelo(dadosRequisicao, gridData);
+
+        return criarCotacaoNoVtiger(dadosRequisicao, gridData);
+    }
+
+    // Com vtiger.enabled=false a cotação não é criada; o restante do fluxo (Jira e Trakis) segue normalmente.
+    private String criarCotacaoNoVtiger(RequisicaoProjection dadosRequisicao, GridDataProjection gridData) {
+        if (!vtigerHabilitado) {
+            Log.info("Vtiger desligado (VTIGER_ENABLED=false), cotação não criada para " + dadosRequisicao.chave());
+            return "Solicitação aprovada; Vtiger desligado, cotação não criada para " + dadosRequisicao.chave();
+        }
         String vtigerResponse = vtigerServices.criarCotacao(dadosRequisicao.summary(), dadosRequisicao.chave(), dadosRequisicao.displayName(), gridData);
         Log.info(vtigerResponse);
         return "Solicitação aprovada e cotação criada no Vtiger: " + vtigerResponse;
+    }
+
+    @Override
+    public boolean estaAprovadaNoJira(String raChave) {
+        try {
+            ApprovalStatusProjection status = objectMapper.readValue(jiraClient.getApprovalStatus(raChave),
+                    ApprovalStatusProjection.class);
+            return status != null && status.values() != null && !status.values().isEmpty()
+                    && "approved".equals(status.values().get(0).finalDecision());
+        } catch (JsonProcessingException e) {
+            throw new JiraException("Falha ao mapear resposta de status de aprovação do Jira", e);
+        }
     }
 
     private String obterAprovacaoPendente(String raChave) {
@@ -127,7 +163,17 @@ public class RaServicesImpl implements RaServices {
     }
 
 
+    @Override
     public GridDataProjection getGridData(String raChave) {
+        return lerGridData(raChave, true);
+    }
+
+    @Override
+    public GridDataProjection getGridDataSemNotificar(String raChave) {
+        return lerGridData(raChave, false);
+    }
+
+    private GridDataProjection lerGridData(String raChave, boolean notificar) {
         String responseGrid = gridClient.getGridData(raChave);
         Log.debug("Grid raw response: " + responseGrid);
         try {
@@ -135,18 +181,34 @@ public class RaServicesImpl implements RaServices {
             Log.info("Grid parsed - rows: " + gridData.rows().size());
             gridData.rows().forEach(row -> {
                 if (row.columns().desc() == null) {
-                    notificarRejeicao(raChave, "Grid de materiais inválido. Existe uma linha a mais em branco!");
-                    throw new JiraException("Grid de materiais inválido!");
+                    notificarSe(notificar, raChave, "Grid de materiais inválido. Existe uma linha a mais em branco!");
+                    throw new ValidacaoRaException("Grid de materiais inválido!");
                 }
             });
             return gridData;
         } catch (JsonProcessingException e) {
-            notificarRejeicao(raChave, "Erro ao processar dados do Grid para a RA: " + raChave);
+            notificarSe(notificar, raChave, "Erro ao processar dados do Grid para a RA: " + raChave);
             throw new JiraException("Falha ao mapear resposta do Grid", e);
         }
     }
 
+    @Override
     public RequisicaoProjection buscarDadosRequisicao(String raChave) {
+        return lerRequisicao(raChave, true);
+    }
+
+    @Override
+    public RequisicaoProjection buscarDadosRequisicaoSemNotificar(String raChave) {
+        return lerRequisicao(raChave, false);
+    }
+
+    private void notificarSe(boolean notificar, String chave, String mensagem) {
+        if (notificar) {
+            notificarRejeicao(chave, mensagem);
+        }
+    }
+
+    private RequisicaoProjection lerRequisicao(String raChave, boolean notificar) {
         try {
             String body = jiraClient.getOs(raChave);
             RADataProjection ra = objectMapper.readValue(body, RADataProjection.class);
@@ -154,27 +216,31 @@ public class RaServicesImpl implements RaServices {
             String osChave = ra.fields().description().extractOsChave();
             String sipac = ra.fields().description().extractSipac();
             String tituloQUO = criaResumoVtigerQUO(sipac, osChave);
-            String displayName = ra.fields().creator().displayName();
-            if (sipac != null && !sipac.isEmpty() &&
-                    (!sipac.contains("NAO") &&
-                            !sipac.contains("nao") &&
-                            !sipac.contains("NÃO") &&
-                            !sipac.contains("não") ))  {
+            String displayName = ra.fields().displayNameSolicitante();
+            if (!SipacUtil.semSipac(sipac)) {
                 // SIPAC NAO é NULL e nao tem escrito NAO
                 // o sipac tem que existir no resumo da ra
                 Log.info("SIPAC extraído da descrição: " + sipac);
                 Log.info("Resumo: " + ra.fields().summary());
                 if (!ra.fields().summary().contains(sipac)) {
                     Log.info("SIPAC não presente no resumo da RA");
-                    notificarRejeicao(raChave, "SIPAC extraído da descrição não corresponde ao SIPAC presente no resumo da RA. Verifique a RA: " + raChave);
-                    throw new JiraException("SIPAC extraído da descrição não corresponde ao SIPAC presente no resumo da RA. Verifique a RA: " + raChave);
+                    notificarSe(notificar, raChave, "SIPAC extraído da descrição não corresponde ao SIPAC presente no resumo da RA. Verifique a RA: " + raChave);
+                    throw new ValidacaoRaException("SIPAC extraído da descrição não corresponde ao SIPAC presente no resumo da RA. Verifique a RA: " + raChave);
                 }
             }
             Log.info("Requisição: chave=" + raChave + " osChave=" + osChave + " sipac=" + sipac + "Título QUO=" + tituloQUO + " Descricao=" + descricao);
-            return new RequisicaoProjection(raChave, osChave, sipac, tituloQUO, descricao, displayName);
-        } catch (IntegracaoException e) {
+            String requesterEmail = ra.fields().emailSolicitante();
+            return new RequisicaoProjection(raChave, osChave, sipac, tituloQUO, descricao, displayName, requesterEmail);
+        } catch (ValidacaoRaException e) {
+            if (!notificar) {
+                throw e; // reprocessamento: o operador recebe o motivo da validação
+            }
             Log.error("Erro de integração ao buscar dados da RA: " + raChave, e);
             notificarRejeicao(raChave, "Erro de integração ao buscar dados da RA: " + raChave);
+            throw new JiraException("Erro de integração ao buscar dados da RA: " + raChave, e);
+        } catch (IntegracaoException e) {
+            Log.error("Erro de integração ao buscar dados da RA: " + raChave, e);
+            notificarSe(notificar, raChave, "Erro de integração ao buscar dados da RA: " + raChave);
             throw new JiraException("Erro de integração ao buscar dados da RA: " + raChave, e);
         }
         catch (JsonProcessingException e) {

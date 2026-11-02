@@ -31,6 +31,8 @@ public class GlobalExceptionHandler implements ExceptionMapper<IntegracaoExcepti
             return Response.Status.BAD_GATEWAY.getStatusCode();
         } else if (exception instanceof VtigerException) {
             return Response.Status.BAD_GATEWAY.getStatusCode();
+        } else if (exception instanceof AlmoxException) {
+            return Response.Status.BAD_GATEWAY.getStatusCode();
         } else if (exception instanceof WhatsappException) {
             return Response.Status.BAD_GATEWAY.getStatusCode();
         }
